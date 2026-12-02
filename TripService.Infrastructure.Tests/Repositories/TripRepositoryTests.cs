@@ -84,6 +84,9 @@ public class TripRepositoryTests
         {
             if (tripId != 0)
             {
+                await context.Logs
+                    .Where(l => l.TripId == tripId)
+                    .ExecuteDeleteAsync();
                 await context.TripMembers
                     .Where(m => m.TripId == tripId)
                     .ExecuteDeleteAsync();
@@ -482,9 +485,10 @@ public class TripRepositoryTests
             CancellationToken.None);
 
         var result = await repository.AddVirtualAsync(
+            owner.Id,
             tripId,
             "Алексей",
-            CancellationToken.None);
+    CancellationToken.None);
         Assert.True(result.MemberId > 0);
         Assert.Null(result.UserId);
         Assert.Equal("Алексей", result.DisplayName);

@@ -1,3 +1,4 @@
+using TripService.Application.Logs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +25,7 @@ public static class DependencyInjection
             options.UseNpgsql(connectionString));
 
         services.AddScoped<ITripRepository, TripRepository>();
+        services.AddScoped<ILogRepository, LogRepository>();
 
         services.Configure<OtpOptions>(
             configuration.GetSection(OtpOptions.SectionName));

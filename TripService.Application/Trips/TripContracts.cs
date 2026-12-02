@@ -31,9 +31,14 @@ public interface ITripRepository
 
     Task<IReadOnlyList<MemberInfo>> GetMembersAsync(int tripId, CancellationToken ct);
 
-    Task<MemberInfo> AddVirtualAsync(int tripId, string virtualName, CancellationToken ct);
+    Task<MemberInfo> AddVirtualAsync(int userId, int tripId, string virtualName, CancellationToken ct);
 
-    Task<InviteResult> InviteAsync(int tripId, string? email, string? phone, CancellationToken ct);
+    Task<InviteResult> InviteAsync(
+     int userId,
+     int tripId,
+     string? email,
+     string? phone,
+     CancellationToken ct);
 
     Task<IReadOnlyList<InvitationInfo>> GetInvitationsAsync(int userId, CancellationToken ct);
 

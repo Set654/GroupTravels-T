@@ -95,3 +95,14 @@ Content-Type: application/json
 ### 14. Попытка открыть чужую поездку — 404
 GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}
 Authorization: Bearer {{inviteeToken}}
+
+### Получение истории поездки — 200
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/logs
+Authorization: Bearer {{token}}
+
+### Получение истории без JWT — 401
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/logs
+
+### Получение истории чужой поездки — 404
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/logs
+Authorization: Bearer {{inviteeToken}}

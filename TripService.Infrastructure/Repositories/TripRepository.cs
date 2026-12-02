@@ -40,7 +40,17 @@ public class TripRepository : ITripRepository
             Status = "Accepted"
         };
 
+        var log = new Log
+        {
+            Trip = trip,
+            UserId = userId,
+            ActionType = "TripCreated",
+            ActionMessage = $"Создание поездки «{name}»",
+            Timestamp = DateTime.UtcNow
+        };
+
         _context.TripMembers.Add(owner);
+        _context.Logs.Add(log);
 
         await _context.SaveChangesAsync(ct);
 
@@ -157,6 +167,7 @@ public class TripRepository : ITripRepository
             .ToListAsync(ct);
     }
     public async Task<MemberInfo> AddVirtualAsync(
+    int userId,
     int tripId,
     string virtualName,
     CancellationToken ct)
@@ -170,7 +181,18 @@ public class TripRepository : ITripRepository
             Status = "Accepted"
         };
 
+        var log = new Log
+        {
+            TripId = tripId,
+            UserId = userId,
+            ActionType = "VirtualMemberAdded",
+            ActionMessage =
+                $"Добавление виртуального участника «{virtualName}»",
+            Timestamp = DateTime.UtcNow
+        };
+
         _context.TripMembers.Add(member);
+        _context.Logs.Add(log);
 
         await _context.SaveChangesAsync(ct);
 
@@ -181,15 +203,15 @@ public class TripRepository : ITripRepository
             true,
             member.Role,
             member.Status,
-            null
-        );
+            null);
     }
 
     public async Task<InviteResult> InviteAsync(
-    int tripId,
-    string? email,
-    string? phone,
-    CancellationToken ct)
+     int userId,
+     int tripId,
+     string? email,
+     string? phone,
+     CancellationToken ct)
     {
         User? user;
 
@@ -229,7 +251,18 @@ public class TripRepository : ITripRepository
             Status = "Pending"
         };
 
+        var log = new Log
+        {
+            TripId = tripId,
+            UserId = userId,
+            ActionType = "MemberInvited",
+            ActionMessage =
+                $"Приглашение пользователя «{user.Name}»",
+            Timestamp = DateTime.UtcNow
+        };
+
         _context.TripMembers.Add(member);
+        _context.Logs.Add(log);
 
         try
         {
@@ -241,6 +274,7 @@ public class TripRepository : ITripRepository
             pg.ConstraintName == "IX_trip_members_trip_id_user_id")
         {
             _context.Entry(member).State = EntityState.Detached;
+            _context.Entry(log).State = EntityState.Detached;
 
             return new InviteResult(InviteStatus.AlreadyInvited);
         }
@@ -280,6 +314,9 @@ public class TripRepository : ITripRepository
     string status,
     CancellationToken ct)
     {
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(ct);
+
         var affectedRows = await _context.TripMembers
             .Where(m =>
                 m.Id == memberId &&
@@ -292,6 +329,33 @@ public class TripRepository : ITripRepository
                     status),
                 ct);
 
-        return affectedRows == 1;
+        if (affectedRows == 0)
+        {
+            return false;
+        }
+
+        var log = new Log
+        {
+            TripId = tripId,
+            UserId = userId,
+
+            ActionType = status == "Accepted"
+                ? "InvitationAccepted"
+                : "InvitationDeclined",
+
+            ActionMessage = status == "Accepted"
+                ? "Принятие приглашения"
+                : "Отклонение приглашения",
+
+            Timestamp = DateTime.UtcNow
+        };
+
+        _context.Logs.Add(log);
+
+        await _context.SaveChangesAsync(ct);
+
+        await transaction.CommitAsync(ct);
+
+        return true;
     }
-}
+};
