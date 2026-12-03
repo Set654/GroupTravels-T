@@ -2,6 +2,7 @@
 using TripService.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using TripService.Domain.Entities;
+using System.Data;
 
 namespace TripService.Infrastructure.Repositories;
 
@@ -15,6 +16,7 @@ public class ExpenseRepository : IExpenseRepository
     }
 
     public async Task<int> CreateAsync(
+    int userId,
     int tripId,
     int payerMemberId,
     string title,
@@ -96,6 +98,16 @@ public class ExpenseRepository : IExpenseRepository
             .Distinct()
             .ToList();
 
+        await using var transaction =
+            _context.Database.CurrentTransaction == null
+                ? await _context.Database.BeginTransactionAsync(
+                    IsolationLevel.ReadCommitted, ct)
+                : null;
+
+        await TripFinanceLock.AcquireAsync(
+            _context,
+            tripId,
+            ct);
         var validMemberIds = await _context.TripMembers
             .AsNoTracking()
             .Where(m =>
@@ -112,6 +124,19 @@ public class ExpenseRepository : IExpenseRepository
                 "принятыми участниками данной поездки.");
         }
 
+        var initiatorExists = await _context.TripMembers
+    .AsNoTracking()
+    .AnyAsync(m =>
+        m.TripId == tripId &&
+        m.UserId == userId &&
+        m.Status == "Accepted",
+        ct);
+
+        if (!initiatorExists)
+        {
+            throw new UnauthorizedAccessException(
+                "Пользователь не является принятым участником поездки.");
+        }
 
         var expense = new Expense
         {
@@ -133,11 +158,29 @@ public class ExpenseRepository : IExpenseRepository
             })
             .ToList();
 
+        var log = new Log
+        {
+            UserId = userId,
+            TripId = tripId,
+            ActionType = "ExpenseCreated",
+            ActionMessage = $"Добавление расхода «{title}»",
+            Amount = totalAmount,
+            Timestamp = DateTime.UtcNow,
+            FromMemberId = null,
+            ToMemberId = null
+        };
+
         _context.Expenses.Add(expense);
         _context.ExpenseSplits.AddRange(expenseSplits);
-
+        _context.Logs.Add(log);
 
         await _context.SaveChangesAsync(ct);
+
+        if (transaction != null)
+        {
+            await transaction.CommitAsync(ct);
+        }
+
         return expense.Id;
     }
 
