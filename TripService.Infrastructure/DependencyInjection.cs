@@ -5,6 +5,9 @@ using TripService.Infrastructure.Persistence;
 using TripService.Infrastructure.Options;
 using TripService.Application.Auth.Interfaces;
 using TripService.Infrastructure.Persistence.Repositories;
+using TripService.Infrastructure.Repositories;
+using TripService.Application.Expenses;
+using TripService.Application.Trips;
 
 namespace TripService.Infrastructure;
 
@@ -24,6 +27,10 @@ public static class DependencyInjection
         services.Configure<OtpOptions>(
             configuration.GetSection(OtpOptions.SectionName));
         services.AddScoped<IOtpChallengeRepository, OtpChallengeRepository>();
+
+        services.AddScoped<ITripRepository, TripRepository>();
+
+        services.AddScoped<IExpenseRepository, ExpenseRepository>();
 
         return services;
     }
