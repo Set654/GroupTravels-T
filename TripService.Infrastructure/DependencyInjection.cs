@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using TripService.Infrastructure.Persistence;
-using TripService.Infrastructure.Options;
 using TripService.Application.Auth.Interfaces;
-using TripService.Infrastructure.Persistence.Repositories;
-using TripService.Infrastructure.Repositories;
 using TripService.Application.Expenses;
 using TripService.Application.Trips;
+using TripService.Infrastructure.Options;
+using TripService.Infrastructure.Persistence;
+using TripService.Infrastructure.Persistence.Repositories;
+using TripService.Infrastructure.Repositories;
 
 namespace TripService.Infrastructure;
 
@@ -24,11 +24,12 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(connectionString));
 
+        services.AddScoped<ITripRepository, TripRepository>();
+
         services.Configure<OtpOptions>(
             configuration.GetSection(OtpOptions.SectionName));
-        services.AddScoped<IOtpChallengeRepository, OtpChallengeRepository>();
 
-        services.AddScoped<ITripRepository, TripRepository>();
+        services.AddScoped<IOtpChallengeRepository, OtpChallengeRepository>();
 
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
 
