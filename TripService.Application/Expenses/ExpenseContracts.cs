@@ -17,7 +17,7 @@ public sealed record ExpenseSnapshot(int PaidByMemberId, decimal TotalAmount,
 
 public interface IExpenseRepository
 {
-    Task<int> CreateAsync(int tripId, int payerMemberId, string title, string category,
+    Task<int> CreateAsync(int userId,int tripId, int payerMemberId, string title, string category,
         decimal totalAmount, IReadOnlyList<ExpenseShare> splits, CancellationToken ct);
     Task<IReadOnlyList<ExpenseItem>> ListAsync(int tripId, CancellationToken ct);
     Task<BalanceSource> GetBalanceSourceAsync(int tripId, CancellationToken ct);
