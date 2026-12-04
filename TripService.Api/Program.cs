@@ -1,6 +1,7 @@
 using TripService.Api.Extensions;
 using TripService.Application.Trips;
 using TripService.Infrastructure;
+using TripService.Application.Logs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +12,7 @@ builder.Services.AddControllers();
 builder.Services.AddScoped<TripQueryService>();
 builder.Services.AddScoped<CreateTripService>();
 builder.Services.AddScoped<TripMemberService>();
+builder.Services.AddScoped<TripLogService>();
 
 builder.Services.AddJwtAuthentication(builder.Configuration);
 

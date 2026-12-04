@@ -60,6 +60,7 @@ public sealed class TripMemberService
         }
 
         return await _tripRepository.AddVirtualAsync(
+            userId,
             tripId,
             virtualName,
             ct);
@@ -104,6 +105,7 @@ public sealed class TripMemberService
         }
 
         return await _tripRepository.InviteAsync(
+            userId,
             tripId,
             email,
             phone,
