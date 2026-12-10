@@ -1,0 +1,64 @@
+.form-heading { margin-bottom: 20px; }
+.form-heading h1 { margin-bottom: 8px; }
+.form-heading p { line-height: 1.4; }
+.form-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+.dates-field { margin-top: 20px; }
+.dates-field > strong { display: block; margin-bottom: 2px; }
+.dates-field .field { font-size: 14px; }
+.dates-field .field strong { font-weight: 400; }
+.cover-field { margin-top: 20px; }
+.cover-field .small { margin: 2px 0 8px; }
+.category-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.category-choice { border-radius: 12px; border: 2px solid transparent; height: 60px; display: grid; place-items: center; cursor: pointer; }
+.category-choice .icon { width: 32px; height: 32px; }
+.category-choice.nature { background: #e2ffd4; }
+.category-choice.city { background: #fff8db; }
+.category-choice.sea { background: #d7e6ff; }
+.category-choice.mountain { background: #ffe8d5; }
+.category-choice.chosen { outline: 2px solid var(--yellow); outline-offset: -2px; }
+.file-button { cursor: pointer; display: flex; justify-content: center; align-items: center; position: relative; }
+.file-button input, .receipt-upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cover-choices .file-button { margin-top: 20px; min-height: 34px; font-size: 14px; }
+.cover-preview { height: 186px; border-radius: 12px; }
+.cover-arrow { display: grid; place-items: center; width: 24px; height: 24px; background: white; border: none; border-radius: 50%; position: absolute; top: calc(50% - 12px); cursor: pointer; padding: 0; }
+.cover-arrow.left { left: 8px; transform: rotate(180deg); }
+.cover-arrow.right { right: 8px; }
+.create-actions { margin-top: 48px; }
+.create-actions .button:first-child { width: 109px; }
+.create-actions .button:last-child { width: 188px; }
+.invite-phone { display: grid; grid-template-columns: minmax(0,317px) 149px; gap: 20px; align-items: end; }
+.invite-phone .button { min-height: 48px; }
+.virtual-action { display: flex; justify-content: flex-end; margin-top: 8px; }
+.virtual-action .button { font-size: 14px; min-height: 32px; }
+.invite-list { display: flex; flex-direction: column; gap: 12px; padding: 12px; background: var(--surface); height: 192px; overflow-y: auto; margin-top: 12px; border-radius: 12px; }
+.invite-row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.invite-row .clear { margin-left: auto; }
+.invitation-count { text-align: right; margin-top: 12px; }
+.invite-actions { margin-top: 32px; }
+.expense-modal-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.expense-modal-heading .button { width: 149px; flex-shrink: 0; }
+.expense-trip-name { margin-top: 8px; }
+.expense-form-fields { display: grid; gap: 20px; margin-top: 20px; }
+.expense-form-columns { display: grid; grid-template-columns: minmax(0,317px) 149px; gap: 20px; }
+.split-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 20px; }
+.split-heading .small { margin-top: 2px; }
+.split-tabs { width: 204px; height: 32px; flex-shrink: 0; }
+.split-tabs button { font-size: 14px; min-height: 28px; padding: 0 6px; }
+.split-list { border-radius: 12px; height: 208px; overflow-y: auto; background: var(--surface); padding: 12px; margin-top: 12px; display: flex; flex-direction: column; gap: 8px; scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
+.split-row { border-radius: 12px; background: white; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 56px; padding: 12px 16px; }
+.split-person { display: flex; align-items: center; gap: 12px; }
+.split-person input { width: 20px; height: 20px; accent-color: var(--yellow); margin: 0; }
+.manual-amount { display: flex; align-items: center; gap: 4px; background: var(--surface); border-radius: 8px; padding: 4px 8px; width: 122px; }
+.manual-amount input { width: 100%; border: 0; min-width: 0; background: transparent; }
+.split-summary { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.receipt-upload { display: flex; gap: 4px; align-items: center; position: relative; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; margin-top: 16px; }
+.expense-actions { margin-top: 32px; }
+.expense-actions .button:first-child { width: 113px; }
+.expense-actions .button:last-child { width: 184px; }
+
+.invite-avatar { width: 48px; height: 48px; background: var(--border); border-radius: 50%; display: grid; place-items: center; color: var(--muted); font-weight: 600; flex-shrink: 0; }
+.invite-list { scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
+.invite-actions .button:last-child { min-width: 104px; }
+.invite-modal:has(.form-heading p) .invite-actions .button:first-child { width: 156px; }
+.invite-modal:has(.form-heading p) .invite-actions .button:last-child { width: 141px; }
+.invite-modal:not(:has(.form-heading p)) .invite-actions .button:first-child { width: 109px; }

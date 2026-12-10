@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><style>body{font:14px Arial,sans-serif;padding:16px;line-height:1.5;color:#333}button{background:#ffdd2e;border:0;border-radius:10px;padding:12px 20px;cursor:pointer}#status{white-space:pre-wrap;overflow:auto;max-height:125px}</style>
+<h3>Ресурсы из текущего файла Figma</h3><p>Экспорт обложек, аватаров и иконок. Макет не изменяется.</p><button id="export">Скачать assets.zip</button><p id="status"></p>
+<script>
+const button = document.getElementById('export');
+const status = document.getElementById('status');
+button.onclick = () => {button.disabled = true; status.textContent = 'Экспорт…'; parent.postMessage({pluginMessage:{type:'export'}}, '*');};
+const encoder = new TextEncoder();
+function crc32(bytes) {
+  let crc = -1;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ -1) >>> 0;
+}
+function zip(files) {
+  const local = [], central = [];
+  let offset = 0, centralSize = 0;
+  for (const file of files) {
+    const name = encoder.encode(file.name), data = file.bytes, crc = crc32(data);
+    const h = new Uint8Array(30), v = new DataView(h.buffer);
+    v.setUint32(0,0x04034b50,true); v.setUint16(4,20,true); v.setUint32(14,crc,true); v.setUint32(18,data.length,true); v.setUint32(22,data.length,true); v.setUint16(26,name.length,true);
+    const c = new Uint8Array(46), w = new DataView(c.buffer);
+    w.setUint32(0,0x02014b50,true); w.setUint16(4,20,true); w.setUint16(6,20,true); w.setUint32(16,crc,true); w.setUint32(20,data.length,true); w.setUint32(24,data.length,true); w.setUint16(28,name.length,true); w.setUint32(42,offset,true);
+    local.push(h,name,data); central.push(c,name); offset += h.length+name.length+data.length; centralSize += c.length+name.length;
+  }
+  const end = new Uint8Array(22), v = new DataView(end.buffer);
+  v.setUint32(0,0x06054b50,true); v.setUint16(8,files.length,true); v.setUint16(10,files.length,true); v.setUint32(12,centralSize,true); v.setUint32(16,offset,true);
+  return new Blob([...local,...central,end],{type:'application/zip'});
+}
+async function png(bytes) {
+  const image = await createImageBitmap(new Blob([bytes]));
+  const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
+  canvas.getContext('2d').drawImage(image,0,0); image.close();
+  const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/png'));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+window.onmessage = async event => {
+  const message = event.data.pluginMessage;
+  if (!message || message.type !== 'files') return;
+  try {
+    const files = [];
+    for (const file of message.files) {
+      const bytes = new Uint8Array(file.bytes);
+      files.push({name:file.name,bytes:file.photo ? await png(bytes) : bytes});
+    }
+    if (!files.length) throw new Error('Нет ресурсов. Откройте исходный файл Figma.');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(zip(files)); a.download = 'assets.zip'; a.click();
+    status.textContent = 'Экспортировано: ' + files.length + '\n' + message.errors.join('\n');
+  } catch(e) {status.textContent = e.message;}
+  finally {button.disabled = false;}
+};
+</script></html>
