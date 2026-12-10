@@ -287,6 +287,34 @@ public class FlightSearchClientTests
     [InlineData("departureAt", "\"2026-12-10T10:30:00+03:00\"")]
     [InlineData("bookingUrl", "\"invalid-url\"")]
     [InlineData("bookingUrl", "\"ftp://example.com\"")]
+    [InlineData("bookingUrl", "\"http://www.aviasales.ru/search/example\"")]
+    [InlineData("bookingUrl", "\"https://example.org/search/example\"")]
+    [InlineData("bookingUrl", "\"https://aviasales.ru.example.org/search/example\"")]
+    [InlineData("bookingUrl", "\"https://fake.aviasales.ru/search/example\"")]
+
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru/other/example\"")]
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru/search/\"")]
+
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru:8443/search/example\"")]
+    [InlineData("bookingUrl", "\"https://user@www.aviasales.ru/search/example\"")]
+    [InlineData("bookingUrl", "\"https://@www.aviasales.ru/search/example\"")]
+
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru/search/example#fragment\"")]
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru/search/example#\"")]
+
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru/search/ex ample\"")]
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru/search/ex\\\\ample\"")]
+
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru/search/../example\"")]
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru/search/./example\"")]
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru/search/%2e%2e/example\"")]
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru/search/%25252e%25252e/example\"")]
+
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru/search/%5c/example\"")]
+    [InlineData("bookingUrl", "\"https://www.aviasales.ru/search/%0a/example\"")]
+
+    [InlineData("bookingUrl", "\"/search/example\"")]
+    [InlineData("bookingUrl", "\"\"")]
     [InlineData("price", null)]
     [InlineData("airline", null)]
     public async Task SearchAsync_WhenFlightIsInvalid_Throws502(
@@ -489,7 +517,121 @@ public class FlightSearchClientTests
         Assert.IsType<HttpIOException>(
             exception.InnerException);
     }
+    [Theory]
+    [InlineData("https://aviasales.ru/search/example")]
+    [InlineData("https://www.aviasales.ru/search/example")]
+    [InlineData("https://aviasales.com/search/example")]
+    [InlineData("https://www.aviasales.com/search/example")]
+    [InlineData("https://www.aviasales.ru:443/search/example")]
+    [InlineData("https://www.aviasales.ru/search/example?marker=123&currency=RUB")]
+    [InlineData("https://www.aviasales.ru/search/MOW1512LED1")]
+    [InlineData("https://www.aviasales.ru/search/example%2D123")]
+    [InlineData("https://WWW.AVIASALES.RU/search/example")]
+    [InlineData(null)]
+    public async Task SearchAsync_WhenBookingUrlIsValid_ReturnsFlight(
+    string? bookingUrl)
+    {
+        var root = JsonNode.Parse(ValidFlightJson)!;
 
+        var flight = root["flights"]!
+            .AsArray()[0]!
+            .AsObject();
+
+        flight["bookingUrl"] = bookingUrl;
+
+        using var handler = new JsonResponseHttpHandler(
+            root.ToJsonString());
+
+        using var httpClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("http://localhost:8000/")
+        };
+
+        var options = Microsoft.Extensions.Options.Options.Create(
+            new PythonFlightSearchOptions
+            {
+                ApiKey = "test-internal-key"
+            });
+
+        var client = new FlightSearchClient(httpClient, options);
+
+        var result = await client.SearchAsync(
+            "MOW",
+            "LED",
+            new DateOnly(2026, 12, 10));
+
+        var returnedFlight = Assert.Single(result.Flights);
+
+        Assert.Equal(
+            bookingUrl,
+            returnedFlight.BookingUrl);
+    }
+    [Theory]
+    [InlineData(16384, true)]
+    [InlineData(16385, false)]
+    public async Task SearchAsync_WhenBookingUrlHasBoundaryLength_ValidatesLength(
+    int length,
+    bool expectedValid)
+    {
+        const string prefix =
+            "https://www.aviasales.ru/search/";
+
+        var bookingUrl = prefix +
+            new string('a', length - prefix.Length);
+
+        var root = JsonNode.Parse(ValidFlightJson)!;
+
+        var flight = root["flights"]!
+            .AsArray()[0]!
+            .AsObject();
+
+        flight["bookingUrl"] = bookingUrl;
+
+        using var handler = new JsonResponseHttpHandler(
+            root.ToJsonString());
+
+        using var httpClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("http://localhost:8000/")
+        };
+
+        var options = Microsoft.Extensions.Options.Options.Create(
+            new PythonFlightSearchOptions
+            {
+                ApiKey = "test-internal-key"
+            });
+
+        var client = new FlightSearchClient(httpClient, options);
+
+        if (expectedValid)
+        {
+            var result = await client.SearchAsync(
+                "MOW",
+                "LED",
+                new DateOnly(2026, 12, 10));
+
+            var returnedFlight = Assert.Single(result.Flights);
+
+            Assert.Equal(
+                bookingUrl,
+                returnedFlight.BookingUrl);
+        }
+        else
+        {
+            var exception =
+                await Assert.ThrowsAsync<FlightSearchException>(
+                    () => client.SearchAsync(
+                        "MOW",
+                        "LED",
+                        new DateOnly(2026, 12, 10)));
+
+            Assert.Equal(502, exception.StatusCode);
+
+            Assert.Equal(
+                "INVALID_FLIGHT_SERVICE_RESPONSE",
+                exception.ErrorCode);
+        }
+    }
     private sealed class TimeoutHttpHandler : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(
