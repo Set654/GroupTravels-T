@@ -1,0 +1,28 @@
+{
+  "code": "CITY_SELECTION_REQUIRED",
+  "message": "Выберите город из вариантов.",
+  "candidates": [
+    {
+      "sourceId": "city-minsk",
+      "name": "Minsk",
+      "country": "Belarus",
+      "countryCode": "by",
+      "state": null,
+      "displayName": "Minsk, Belarus",
+      "latitude": 53.9,
+      "longitude": 27.56,
+      "confidence": 0.99
+    },
+    {
+      "sourceId": "city-other",
+      "name": "Other Minsk",
+      "country": "Belarus",
+      "countryCode": "by",
+      "state": null,
+      "displayName": "Other Minsk, Belarus",
+      "latitude": 53.9,
+      "longitude": 27.56,
+      "confidence": 0.99
+    }
+  ]
+}

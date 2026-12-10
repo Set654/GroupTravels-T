@@ -1,0 +1,25 @@
+@baseUrl = http://127.0.0.1:8001
+# Задать apiKey локально в HTTP-клиенте; не коммитить настоящее значение.
+@apiKey = REPLACE_LOCALLY
+
+### Только liveness
+GET {{baseUrl}}/health
+
+### Категории
+GET {{baseUrl}}/internal/places/categories
+X-Internal-Api-Key: {{apiKey}}
+
+### Варианты города
+GET {{baseUrl}}/internal/places/cities?query=Minsk&countryCode=by
+X-Internal-Api-Key: {{apiKey}}
+
+### Поиск; при 409 добавить cityId из candidates и сохранить остальные параметры
+GET {{baseUrl}}/internal/places/search?city=Minsk&countryCode=by&category=sights&limit=10&sort=distance
+X-Internal-Api-Key: {{apiKey}}
+
+### Импорт
+POST {{baseUrl}}/internal/places/import
+X-Internal-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{"sourceUrl":"https://en.wikipedia.org/wiki/Eiffel_Tower"}

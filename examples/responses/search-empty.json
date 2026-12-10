@@ -1,0 +1,25 @@
+{
+  "source": "Geoapify",
+  "city": {
+    "sourceId": "city-minsk",
+    "name": "Minsk",
+    "country": "Belarus",
+    "countryCode": "by",
+    "state": null,
+    "displayName": "Minsk, Belarus",
+    "latitude": 53.9,
+    "longitude": 27.56,
+    "confidence": 0.99
+  },
+  "places": [],
+  "attributions": [
+    {
+      "name": "Geoapify",
+      "url": "https://www.geoapify.com/"
+    },
+    {
+      "name": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright"
+    }
+  ]
+}

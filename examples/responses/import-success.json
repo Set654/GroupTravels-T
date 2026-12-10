@@ -1,0 +1,20 @@
+{
+  "place": {
+    "source": "Wikipedia",
+    "sourceId": "en:123",
+    "name": "Eiffel Tower",
+    "address": null,
+    "latitude": 48.8584,
+    "longitude": 2.2945,
+    "categories": [],
+    "distanceMeters": null,
+    "description": "A tower in Paris.",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Eiffel_Tower"
+  },
+  "attributions": [
+    {
+      "name": "Wikipedia contributors",
+      "url": "https://en.wikipedia.org/wiki/Eiffel_Tower"
+    }
+  ]
+}

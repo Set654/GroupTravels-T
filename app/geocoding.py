@@ -2,7 +2,7 @@
 
 import math
 
-from geoapify import GeoapifyError, get_city_candidates
+from app.geoapify import GeoapifyError, get_city_candidates
 
 
 class CityNotFoundError(ValueError):
@@ -52,9 +52,10 @@ def _confidence(properties):
     return float(value)
 
 
-def find_cities(city, country_code=None):
+def find_cities(city, country_code=None, *, client=None):
     """Вернуть варианты города, исключая районы и другие типы результатов."""
-    data = get_city_candidates(city, country_code)
+    data = (get_city_candidates(city, country_code) if client is None else
+            get_city_candidates(city, country_code, client=client))
     candidates = []
     seen = set()
     for feature in data["features"]:
@@ -87,7 +88,7 @@ def find_cities(city, country_code=None):
     return candidates
 
 
-def resolve_city(city, country_code=None, city_id=None):
+def resolve_city(city, country_code=None, city_id=None, *, client=None):
     """Выбрать город; неоднозначность и низкая уверенность требуют уточнения.
 
     Единственный результат выбирается автоматически при confidence >= 0.9.
@@ -96,7 +97,8 @@ def resolve_city(city, country_code=None, city_id=None):
     """
     if city_id is not None and (not isinstance(city_id, str) or not city_id.strip()):
         raise ValueError("city_id должен быть непустой строкой.")
-    candidates = find_cities(city, country_code)
+    candidates = (find_cities(city, country_code) if client is None else
+                  find_cities(city, country_code, client=client))
     if not candidates:
         raise CityNotFoundError("Город не найден. Уточните название и страну.")
     if city_id is not None:

@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 import unittest
 
-from normalization import PlaceNormalizationError, normalize_places
+from app.normalization import PlaceNormalizationError, normalize_places
 
 
 def collection(properties=None, geometry=None):

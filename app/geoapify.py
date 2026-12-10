@@ -8,21 +8,23 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 
+from app.errors import ConfigurationError, ProviderError, ProviderTimeoutError
+
 
 # Ищем настройки рядом с модулем, независимо от папки запуска терминала.
 # Переменные, заданные при запуске сервиса, имеют приоритет над .env.
-load_dotenv(Path(__file__).with_name(".env"), override=False)
+load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 
 PLACES_URL = "https://api.geoapify.com/v2/places"
 GEOCODING_URL = "https://api.geoapify.com/v1/geocode/search"
 REQUEST_TIMEOUT = (3, 10)
 
 
-class GeoapifyError(RuntimeError):
+class GeoapifyError(ProviderError):
     """Ошибка запроса или некорректный ответ Geoapify."""
 
 
-class GeoapifyTimeoutError(GeoapifyError):
+class GeoapifyTimeoutError(GeoapifyError, ProviderTimeoutError):
     """Geoapify не ответил за установленное время."""
 
 
@@ -48,8 +50,13 @@ def validate_place_search(category, limit):
         raise ValueError("limit должен быть целым числом от 1 до 500.")
 
 
-def _request_feature_collection(url, params):
+def _request_feature_collection(url, params, client=None):
     """Общий запрос к фиксированным API Geoapify с безопасными ошибками."""
+    if client is not None:
+        if not client.api_key:
+            raise ConfigurationError("Не настроен GEOAPIFY_API_KEY.")
+        data = client.transport.get(url, {**params, "apiKey": client.api_key})
+        return _validate_feature_collection(data)
     api_key = (os.getenv("GEOAPIFY_API_KEY") or "").strip()
     if not api_key:
         raise RuntimeError("Задайте GEOAPIFY_API_KEY в .env или переменных окружения.")
@@ -77,6 +84,10 @@ def _request_feature_collection(url, params):
     except requests.RequestException:
         raise GeoapifyError("Не удалось выполнить запрос к Geoapify.") from None
 
+    return _validate_feature_collection(data)
+
+
+def _validate_feature_collection(data):
     if (
         not isinstance(data, dict)
         or data.get("type") != "FeatureCollection"
@@ -95,7 +106,7 @@ def _request_feature_collection(url, params):
     return data
 
 
-def get_places(latitude, longitude, category, radius=3000, limit=10):
+def get_places(latitude, longitude, category, radius=3000, limit=10, *, client=None):
     """Найти места в радиусе (метры), начиная с ближайших; вернуть GeoJSON."""
     _validate_coordinates(latitude, longitude)
     validate_place_search(category, limit)
@@ -107,10 +118,10 @@ def get_places(latitude, longitude, category, radius=3000, limit=10):
         "bias": f"proximity:{longitude},{latitude}",
         "limit": limit,
         "lang": "ru",
-    })
+    }, client=client)
 
 
-def get_city_candidates(city, country_code=None):
+def get_city_candidates(city, country_code=None, *, client=None):
     """Найти до 10 вариантов города; country_code — две латинские буквы."""
     if not isinstance(city, str) or not city.strip():
         raise ValueError("city должна быть непустой строкой с названием города.")
@@ -126,10 +137,10 @@ def get_city_candidates(city, country_code=None):
         if not isinstance(country_code, str) or not re.fullmatch(r"[A-Za-z]{2}", country_code.strip()):
             raise ValueError("country_code должен содержать две латинские буквы, например by.")
         params["filter"] = f"countrycode:{country_code.strip().lower()}"
-    return _request_feature_collection(GEOCODING_URL, params)
+    return _request_feature_collection(GEOCODING_URL, params, client=client)
 
 
-def get_places_in_city(place_id, latitude, longitude, category, limit=10):
+def get_places_in_city(place_id, latitude, longitude, category, limit=10, *, client=None):
     """Искать в границе города Geoapify, сортируя от его опорной точки.
 
     place_id берётся из результатов геокодирования. Если граница недоступна,
@@ -145,4 +156,12 @@ def get_places_in_city(place_id, latitude, longitude, category, limit=10):
         "bias": f"proximity:{longitude},{latitude}",
         "limit": limit,
         "lang": "ru",
-    })
+    }, client=client)
+
+
+class GeoapifyClient:
+    """Настроенный клиент HTTP-приложения; ключ не читается на каждый запрос."""
+
+    def __init__(self, api_key, transport):
+        self.api_key = api_key
+        self.transport = transport
