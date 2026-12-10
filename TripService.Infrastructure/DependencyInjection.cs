@@ -1,3 +1,4 @@
+
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,6 +7,7 @@ using TripService.Application.Expenses;
 using TripService.Application.Flights.Interfaces;
 using TripService.Application.Logs;
 using TripService.Application.Trips;
+using TripService.Application.Users;
 using TripService.Infrastructure.Configuration;
 using TripService.Infrastructure.Flights;
 using TripService.Infrastructure.Options;
@@ -39,6 +41,8 @@ public static class DependencyInjection
         services.AddScoped<IOtpChallengeRepository, OtpChallengeRepository>();
 
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
+
+        services.AddScoped<IUserRepository, UserRepository>();
 
         services.Configure<PythonFlightSearchOptions>(
             configuration.GetSection(PythonFlightSearchOptions.SectionName));
