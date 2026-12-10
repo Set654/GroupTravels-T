@@ -1,78 +1,88 @@
-Т-Путешествия - Веб-приложение для организации совместных путешествий, распределения расходов и расчёта долгов между участниками.
+# Сервис мест и достопримечательностей
 
-Стек технологий:
-C# / .NET 10
-ASP.NET Core Web API
-Entity Framework Core
-PostgreSQL
-JWT Authentication
-React
-Python FastAPI
+Текущий этап: поиск по названию города или по координатам через Geoapify,
+нормализация карточек.
 
-Архитектура Backend:
-TripService.Api - контроллеры, HTTP-контракты и конфигурация приложения.
-TripService.Application - сценарии приложения, сервисы и интерфейсы.
-TripService.Domain - сущности и бизнес-алгоритмы.
-TripService.Infrastructure - работа с БД, репозитории и инфраструктурные сервисы.
+## Подготовка
 
-Настройка локального запуска
-Для запуска Backend необходимо установить .NET 10 SDK и PostgreSQL.
-Все команды выполняются из корневой папки репозитория.
- 1. Восстановление зависимостей
-powershell
-dotnet restore TTravel.slnx
- 2. Настройка подключения к PostgreSQL
-Создайте локальную базу данных PostgreSQL и укажите строку подключения через User Secrets:
-powershell
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=GroupTravels;Username=postgres;Password=YOUR\_PASSWORD" --project TripService.Api
-Замените YOUR\_PASSWORD на свой пароль от PostgreSQL. При необходимости измените остальные параметры подключения.
- 3. Настройка JWT
-powershell
-dotnet user-secrets set "Jwt:Issuer" "TTravel" --project TripService.Api
-dotnet user-secrets set "Jwt:Audience" "TTravelApi" --project TripService.Api
-dotnet user-secrets set "Jwt:ExpirationMinutes" "60" --project TripService.Api
+Используется Python 3.12. Установить зависимости в окружение проекта:
 
-Создание случайного ключа подписи:
-powershell
-$keyBytes = New-Object byte\[] 32
-$rng = \[System.Security.Cryptography.RandomNumberGenerator]::Create()
-$rng.GetBytes($keyBytes)
-$rng.Dispose()
-$jwtKey = \[Convert]::ToBase64String($keyBytes)
-dotnet user-secrets set "Jwt:SigningKeyBase64" $jwtKey --project TripService.Api
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-4. Применение миграций
-Если инструмент dotnet-ef не установлен:
-powershell
-dotnet tool install --global dotnet-ef --version 10.0.0
+Создать `.env` по образцу `.env.example` и заполнить `GEOAPIFY_API_KEY`.
+Существующий `.env` не перезаписывать. Ключ хранится вне Git.
 
-Применение существующих миграций к локальной базе данных:
-powershell
-dotnet ef database update --project TripService.Infrastructure --startup-project TripService.Api
+## Структура
 
-5. Запуск приложения
-powershell
-dotnet run --project TripService.Api --launch-profile https
-Локальный адрес API:
-`https://localhost:7247`
+- `geoapify.py`: параметры запроса, сетевые ошибки, получение исходного GeoJSON.
+- `geocoding.py`: варианты города по названию, уточнение страны и выбор города.
+- `normalization.py`: преобразование ответа провайдера в карточки без сетевых обращений.
+- `service.py`: `search_places()` для радиуса вокруг координат и
+  `search_places_in_city()` для поиска по названию города в его границах.
+- `tests/`: проверки на подставных ответах, без расходования квоты API.
 
-Проверка работы сервера:
+## Пример использования
 
-`GET /api/health/live`
+```python
+from service import search_places_in_city
 
-OpenAPI-спецификация в режиме Development:
- `https://localhost:7247/openapi/v1.json`
- 
-Реализованные API-маршруты
-| Метод | Маршрут | Назначение |
-| GET | /api/health/live | Проверка работы сервера |
-| POST | /api/trips | Создание поездки |
-| GET | /api/trips | Получение списка поездок |
-| GET | /api/trips/{tripId} | Получение поездки |
-| GET | /api/trips/{tripId}/members | Получение участников |
-| POST | /api/trips/{tripId}/members/virtual | Добавление виртуального участника |
-| POST | /api/trips/{tripId}/invite | Приглашение пользователя |
-| GET | /api/trips/invitations | Получение входящих приглашений |
-| PUT | /api/trips/{tripId}/invite/respond | Ответ на приглашение |
+places = search_places_in_city("Минск", country_code="by", limit=10)
+for place in places:
+    print(place["name"], place["address"])
+```
 
-Все маршруты, кроме проверки работы сервера, требуют JWT.
+Сначала геокодер определяет город, затем Places API ищет объекты внутри его
+границы через `filter=place:...`. Код страны состоит из двух латинских букв:
+`by` — Беларусь, `fr` — Франция, `ru` — Россия. Без кода поиск международный;
+страна расположения сервера не влияет на приоритет результатов геокодирования.
+Лимит относится к числу возвращаемых мест, а не к охвату всей базы провайдера.
+
+Если город не найден, вызывается `CityNotFoundError`. Если подходят несколько
+городов или уверенность провайдера ниже 0.9/не указана, вызывается
+`CitySelectionRequiredError`. В его `.candidates` доступны варианты с названием,
+страной, регионом и `source_id`. Для выбора повторите тот же запрос, передав
+`city_id` нужного варианта. Можно заранее вызвать `geocoding.find_cities()`.
+Районы (`suburb`) не подменяют города. Порог 0.9 — локальное правило этого
+прототипа, а не гарантия правильности геокодирования.
+
+```python
+from geocoding import find_cities
+
+candidates = find_cities("Springfield", country_code="us")
+# Пользователь выбирает один из candidates. Затем передаётся его source_id:
+# search_places_in_city("Springfield", country_code="us", city_id=selected_id)
+```
+
+Ошибка получения границы не подменяется поиском в радиусе вокруг центра.
+Для отдельного режима «рядом с точкой» используется прежняя функция:
+
+```python
+from service import search_places
+
+places = search_places(53.9, 27.56, "tourism.sights", radius=3000, limit=10)
+```
+
+Карточка содержит `source`, `source_id`, `name`, `address`, `latitude`,
+`longitude`, `categories`, `distance_meters`. `source_id` — идентификатор
+Geoapify, а не запись пользователя в БД. Категорий может быть несколько.
+Расстояние измеряется в метрах от точки поиска (для города — от его опорной
+точки, возвращённой геокодером) и берётся из ответа провайдера.
+
+Отсутствующие название, адрес, идентификатор и расстояние возвращаются как
+`None` (при JSON-сериализации — `null`), категории — как `[]`.
+Координаты обязательны; некорректная запись вызывает `PlaceNormalizationError`.
+Нормализатор сохраняет порядок провайдера и не изменяет исходные данные.
+Пустая выдача возвращает `[]`, ошибки не преобразуются в пустой результат.
+
+Это внутренний рабочий формат Python, не согласованный HTTP-контракт с C#.
+FastAPI, интеграция с C# и импорт по ссылке пока не реализованы.
+
+## Проверки
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Поля провайдера описаны в [документации Geoapify](https://apidocs.geoapify.com/docs/places/).
