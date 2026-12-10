@@ -6,6 +6,7 @@ using TripService.Application.Flights.Interfaces;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Options;
 using TripService.Infrastructure.Configuration;
+using System.IO;
 
 
 namespace TripService.Infrastructure.Flights;
@@ -49,7 +50,13 @@ public sealed class FlightSearchClient : IFlightSearchClient
             "X-Internal-Api-Key",
             _apiKey);
 
+        using var timeoutCts =
+    CancellationTokenSource.CreateLinkedTokenSource(
+        cancellationToken);
 
+        timeoutCts.CancelAfter(_httpClient.Timeout);
+
+        var requestToken = timeoutCts.Token;
         HttpResponseMessage response;
 
         try
@@ -57,7 +64,7 @@ public sealed class FlightSearchClient : IFlightSearchClient
             response = await _httpClient.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken);
+                requestToken);
         }
         catch (OperationCanceledException ex)
             when (!cancellationToken.IsCancellationRequested)
@@ -71,8 +78,8 @@ public sealed class FlightSearchClient : IFlightSearchClient
         catch (HttpRequestException ex)
         {
             throw new FlightSearchException(
-                502,
-                "FLIGHT_PROVIDER_UNAVAILABLE",
+                503,
+                "FLIGHT_SERVICE_UNAVAILABLE",
                 "Не удалось подключиться к Python-сервису.",
                 ex);
         }
@@ -83,50 +90,77 @@ public sealed class FlightSearchClient : IFlightSearchClient
             {
                 int statusCode = (int)response.StatusCode;
 
-                if (statusCode == 400)
+                throw statusCode switch
                 {
-                    throw new FlightSearchException(
+                    400 => new FlightSearchException(
                         400,
-                        "INVALID_FLIGHT_SEARCH",
-                        "Python-сервис отклонил параметры поиска.");
-                }
+                        "INVALID_SEARCH_PARAMETERS",
+                        "Некорректные параметры поиска авиабилетов."),
 
-                if (statusCode == 429)
-                {
-                    throw new FlightSearchException(
-                        429,
-                        "FLIGHT_SEARCH_RATE_LIMITED",
-                        "Превышен лимит запросов к сервису авиапоиска.");
-                }
+                    401 => new FlightSearchException(
+                        502,
+                        "FLIGHT_INTEGRATION_AUTH_ERROR",
+                        "Ошибка взаимодействия с сервисом авиапоиска."),
 
-                throw new FlightSearchException(
-                    502,
-                    "FLIGHT_PROVIDER_ERROR",
-                    $"Ошибка Python-сервиса. HTTP {statusCode}.");
+                    503 => new FlightSearchException(
+                        503,
+                        "FLIGHT_SERVICE_UNAVAILABLE",
+                        "Сервис авиапоиска временно недоступен."),
+
+                    504 => new FlightSearchException(
+                        504,
+                        "FLIGHT_SEARCH_TIMEOUT",
+                        "Превышено время ожидания результатов поиска."),
+
+                    _ => new FlightSearchException(
+                        502,
+                        "FLIGHT_PROVIDER_ERROR",
+                        "Ошибка сервиса авиапоиска.")
+                };
             }
 
             try
             {
                 var flightResponse = await response.Content
                     .ReadFromJsonAsync<FlightSearchResponseDto>(
-                         cancellationToken: cancellationToken);
+                        cancellationToken: requestToken);
 
                 if (flightResponse is null)
                 {
                     throw new FlightSearchException(
                         502,
-                        "FLIGHT_PROVIDER_INVALID_RESPONSE",
+                        "INVALID_FLIGHT_SERVICE_RESPONSE",
                         "Python-сервис вернул пустой JSON.");
                 }
-
+                ValidateResponse(
+                    flightResponse,
+                    origin,
+                    destination,
+                    departureDate);
                 return flightResponse;
             }
             catch (System.Text.Json.JsonException ex)
             {
                 throw new FlightSearchException(
                     502,
-                    "FLIGHT_PROVIDER_INVALID_RESPONSE",
+                    "INVALID_FLIGHT_SERVICE_RESPONSE",
                     "Python-сервис вернул некорректный JSON.",
+                    ex);
+            }
+            catch (IOException ex)
+            {
+                throw new FlightSearchException(
+                    502,
+                    "INVALID_FLIGHT_SERVICE_RESPONSE",
+                    "Не удалось полностью прочитать ответ Python-сервиса.",
+                    ex);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new FlightSearchException(
+                    502,
+                    "INVALID_FLIGHT_SERVICE_RESPONSE",
+                    "Ошибка при чтении ответа Python-сервиса.",
                     ex);
             }
             catch (OperationCanceledException ex)
@@ -139,5 +173,78 @@ public sealed class FlightSearchClient : IFlightSearchClient
                     ex);
             }
         }
+    }
+    private static void ValidateResponse(
+    FlightSearchResponseDto response,
+    string origin,
+    string destination,
+    DateOnly departureDate)
+    {
+        if (response.Source != "Aviasales" ||
+            response.DataType != "cached_offers" ||
+            response.Currency != "RUB" ||
+            response.Flights is null)
+        {
+            throw InvalidResponse();
+        }
+
+        foreach (var flight in response.Flights)
+        {
+            if (flight is null)
+            {
+                throw InvalidResponse();
+            }
+
+            if (!string.Equals(
+                    flight.Origin,
+                    origin,
+                    StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(
+                    flight.Destination,
+                    destination,
+                    StringComparison.OrdinalIgnoreCase) ||
+                flight.DepartureDate != departureDate)
+            {
+                throw InvalidResponse();
+            }
+
+            if (flight.Price <= 0 ||
+                decimal.Round(flight.Price, 2) != flight.Price ||
+                flight.Currency != "RUB")
+            {
+                throw InvalidResponse();
+            }
+
+            if (flight.Transfers < 0 ||
+                flight.DurationMinutes < 0)
+            {
+                throw InvalidResponse();
+            }
+
+            if (flight.DepartureAt.HasValue &&
+                flight.DepartureAt.Value.Offset != TimeSpan.Zero)
+            {
+                throw InvalidResponse();
+            }
+
+            if (flight.BookingUrl is not null &&
+                (!Uri.TryCreate(
+                    flight.BookingUrl,
+                    UriKind.Absolute,
+                    out var bookingUri) ||
+                 (bookingUri.Scheme != Uri.UriSchemeHttps &&
+                  bookingUri.Scheme != Uri.UriSchemeHttp) ||
+                 string.IsNullOrWhiteSpace(bookingUri.Host)))
+            {
+                throw InvalidResponse();
+            }
+        }
+    }
+    private static FlightSearchException InvalidResponse()
+    {
+        return new FlightSearchException(
+            502,
+            "INVALID_FLIGHT_SERVICE_RESPONSE",
+            "Сервис авиапоиска вернул некорректные данные.");
     }
 }

@@ -1,14 +1,18 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using System.Text.Json.Serialization;
 
-namespace TripService.Application.Flights.DTOs
+namespace TripService.Application.Flights.DTOs;
+
+public sealed class FlightSearchResponseDto
 {
-    public sealed class FlightSearchResponseDto
-    {
-        public string Source { get; init; } = "Aviasales";
-        public string DataType { get; init; } = "cached_offers";
-        public string Currency { get; init; } = "RUB";
-        public List<FlightOfferDto> Flights { get; init; } = new();
-    }
+    [JsonRequired]
+    public string Source { get; init; } = "Aviasales";
+
+    [JsonRequired]
+    public string DataType { get; init; } = "cached_offers";
+
+    [JsonRequired]
+    public string Currency { get; init; } = "RUB";
+
+    [JsonRequired]
+    public List<FlightOfferDto> Flights { get; init; } = new();
 }

@@ -1,26 +1,37 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using System.Text.Json.Serialization;
 
-namespace TripService.Application.Flights.DTOs
+namespace TripService.Application.Flights.DTOs;
+
+public sealed class FlightOfferDto
 {
-    public sealed class FlightOfferDto
-    {
+    public required string Origin { get; init; }
 
-        public required string Origin { get; init; }
-        public required string Destination { get; init; }
-        public DateOnly DepartureDate { get; init; }
-        public DateTimeOffset? DepartureAt { get; init; }
-        public string? Airline { get; init; }
-        public string? FlightNumber { get; init; }
-        public decimal Price { get; init; }
+    public required string Destination { get; init; }
 
-        public string Currency { get; init; } = "RUB";
+    [JsonRequired]
+    public DateOnly DepartureDate { get; init; }
 
-        public int? Transfers { get; init; }
+    [JsonRequired]
+    public DateTimeOffset? DepartureAt { get; init; }
 
-        public int? DurationMinutes { get; init; }
+    [JsonRequired]
+    public string? Airline { get; init; }
 
-        public string? BookingUrl { get; init; }
-    }
+    [JsonRequired]
+    public string? FlightNumber { get; init; }
+
+    [JsonRequired]
+    public decimal Price { get; init; }
+
+    [JsonRequired]
+    public string Currency { get; init; } = "RUB";
+
+    [JsonRequired]
+    public int? Transfers { get; init; }
+
+    [JsonRequired]
+    public int? DurationMinutes { get; init; }
+
+    [JsonRequired]
+    public string? BookingUrl { get; init; }
 }
