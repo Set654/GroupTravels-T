@@ -9,6 +9,7 @@ using TripService.Infrastructure.Options;
 using TripService.Infrastructure.Persistence;
 using TripService.Infrastructure.Persistence.Repositories;
 using TripService.Infrastructure.Repositories;
+using TripService.Application.Users;
 
 namespace TripService.Infrastructure;
 
@@ -34,6 +35,8 @@ public static class DependencyInjection
         services.AddScoped<IOtpChallengeRepository, OtpChallengeRepository>();
 
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
+
+        services.AddScoped<IUserRepository, UserRepository>();
 
         return services;
     }
