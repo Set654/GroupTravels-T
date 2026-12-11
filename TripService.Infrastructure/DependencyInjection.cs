@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TripService.Application.Activities;
 using TripService.Application.Auth.Interfaces;
 using TripService.Application.Expenses;
 using TripService.Application.Flights.Interfaces;
@@ -33,6 +34,8 @@ public static class DependencyInjection
 
         services.AddScoped<ITripRepository, TripRepository>();
 
+        services.AddScoped<IActivityRepository, ActivityRepository>();
+
         services.AddScoped<ILogRepository, LogRepository>();
 
         services.Configure<OtpOptions>(
@@ -41,6 +44,8 @@ public static class DependencyInjection
         services.AddScoped<IOtpChallengeRepository, OtpChallengeRepository>();
 
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
+
+        services.AddScoped<ISettlementRepository, SettlementRepository>();
 
         services.AddScoped<IUserRepository, UserRepository>();
 

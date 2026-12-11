@@ -216,13 +216,17 @@ public class ExpenseRepository : IExpenseRepository
     }
 
     public async Task<BalanceSource> GetBalanceSourceAsync(
-    int tripId,
-    CancellationToken ct)
+        int tripId,
+        CancellationToken ct)
     {
+        // Settlement callers hold the trip finance lock in their existing transaction.
+        await using var transaction = _context.Database.CurrentTransaction is null
+            ? await _context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)
+            : null;
 
         var members = await _context.TripMembers
             .AsNoTracking()
-            .Where(m => m.TripId == tripId)
+            .Where(m => m.TripId == tripId && m.Status == "Accepted")
             .OrderBy(m => m.Id)
             .Select(m => new MemberSnapshot(
                 m.Id,
@@ -263,6 +267,13 @@ public class ExpenseRepository : IExpenseRepository
             .Select(m => m.MemberId)
             .ToHashSet();
 
+        if (expenses.Any(expense => !memberIds.Contains(expense.PaidByMemberId) ||
+            expense.Splits.Any(split => !memberIds.Contains(split.MemberId))))
+        {
+            throw new InvalidOperationException(
+                "Расход ссылается на участника вне финансового снимка поездки.");
+        }
+
         var settlements = new List<SettlementRecord>();
 
         foreach (var log in logs)
@@ -285,6 +296,9 @@ public class ExpenseRepository : IExpenseRepository
                 amount
             ));
         }
+
+        if (transaction is not null)
+            await transaction.CommitAsync(ct);
 
         return new BalanceSource(
             members,
