@@ -42,6 +42,8 @@ public static class DependencyInjection
 
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
 
+        services.AddScoped<ISettlementRepository, SettlementRepository>();
+
         services.AddScoped<IUserRepository, UserRepository>();
 
         services.Configure<PythonFlightSearchOptions>(

@@ -137,6 +137,11 @@ namespace TripService.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("from_member_id");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("idempotency_key");
+
                     b.Property<DateTime>("Timestamp")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("timestamp");
@@ -163,9 +168,16 @@ namespace TripService.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("TripId", "UserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("IX_logs_debt_settled_idempotency")
+                        .HasFilter("action_type = 'DebtSettled' AND idempotency_key IS NOT NULL");
+
                     b.ToTable("logs", null, t =>
                         {
                             t.HasCheckConstraint("CK_logs_debt_settled", "action_type <> 'DebtSettled' OR (from_member_id IS NOT NULL\r\n                    AND to_member_id IS NOT NULL AND amount>0 AND from_member_id <> to_member_id)");
+
+                            t.HasCheckConstraint("CK_logs_keyed_debt_settled", "action_type <> 'DebtSettled' OR idempotency_key IS NULL OR (user_id IS NOT NULL AND amount IS NOT NULL)");
                         });
                 });
 
