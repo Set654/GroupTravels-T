@@ -1,4 +1,6 @@
-﻿namespace TripService.Application.Trips;
+using TripService.Application.Users;
+
+namespace TripService.Application.Trips;
 
 public sealed class TripMemberService
 {
@@ -103,6 +105,9 @@ public sealed class TripMemberService
             throw new ArgumentException(
                 "Некорректная длина телефона или email.");
         }
+
+        email = ContactNormalizer.NormalizeEmail(email);
+        phone = phone is null ? null : ContactNormalizer.NormalizePhone(phone);
 
         return await _tripRepository.InviteAsync(
             userId,

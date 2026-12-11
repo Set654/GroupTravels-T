@@ -4,6 +4,10 @@ using TripService.Infrastructure;
 using TripService.Application.Logs;
 using TripService.Application.Expenses;
 using TripService.Application.Flights;
+using TripService.Application.Auth;
+using TripService.Application.Auth.Interfaces;
+using TripService.Application.Users;
+using TripService.Api.Authentication;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +22,12 @@ builder.Services.AddScoped<TripLogService>();
 builder.Services.AddScoped<FlightSearchService>();
 builder.Services.AddScoped<ExpenseService>();
 builder.Services.AddScoped<BalanceService>();
+builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton(new OtpCodeProtector(
+    builder.Configuration["Otp:HmacKeyBase64"]));
+builder.Services.AddScoped<ISmsSender, LocalDevelopmentSmsSender>();
 
 builder.Services.AddJwtAuthentication(builder.Configuration);
 
