@@ -84,3 +84,15 @@ OpenAPI-спецификация в режиме Development:
 Все маршруты, кроме проверки работы сервера, требуют JWT.
 
 Для авиапоиска настройте `PythonFlightSearch:BaseUrl`, `PythonFlightSearch:ApiKey` и `PythonFlightSearch:TimeoutSeconds` через User Secrets. Реальные ключи не сохраняйте в Git.
+
+
+## Auth, profile and dashboard
+
+- POST /api/auth/phone/send-code — request OTP (anonymous).
+- POST /api/auth/phone/verify-code — verify OTP and obtain `token`, `userId`, `isNewUser` (anonymous).
+- GET /api/user/profile — current user profile (JWT).
+- PUT /api/user/profile — update email, T-Bank payment URL or theme (JWT). Omitted fields are preserved; explicit null clears email or payment URL. Theme null is treated as omitted.
+- GET /api/user/balance — `{ "owedToMe": 0, "iOwe": 0 }` in RUB (JWT), sums positive and negative per-trip balances separately.
+
+Configure a separate random 32-byte Base64 `Otp:HmacKeyBase64` via User Secrets. Do not reuse the JWT key.
+SMS delivery requires a production implementation of `ISmsSender`. Until then the public send-code endpoint returns 503 by default. For local manual testing only, set `Otp:EnableLocalConsoleDelivery` to `true` in User Secrets and run in Development on loopback; the code is printed in the local console, never returned via HTTP. Do not use this mode on a shared server or behind a proxy. Disable it after local testing. No fixed OTP or real key belongs in Git.

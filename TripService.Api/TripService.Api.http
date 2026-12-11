@@ -168,3 +168,31 @@ Authorization: Bearer {{token}}
 
 ### Балансы без JWT — 401
 GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/balances
+
+
+### Send code (local Development only until real SMS adapter is connected)
+POST {{TripService.Api_HostAddress}}/api/auth/phone/send-code
+Content-Type: application/json
+
+{"phone":"+79991234567"}
+
+### Verify code: replace the example with the code received locally
+POST {{TripService.Api_HostAddress}}/api/auth/phone/verify-code
+Content-Type: application/json
+
+{"phone":"+79991234567","code":"000000"}
+
+### Current profile
+GET {{TripService.Api_HostAddress}}/api/user/profile
+Authorization: Bearer {{token}}
+
+### Update theme without changing email or payment link
+PUT {{TripService.Api_HostAddress}}/api/user/profile
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"isDarkTheme":true}
+
+### Dashboard balance
+GET {{TripService.Api_HostAddress}}/api/user/balance
+Authorization: Bearer {{token}}
