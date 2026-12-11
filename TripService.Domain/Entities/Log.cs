@@ -11,6 +11,7 @@ namespace TripService.Domain.Entities;
         public int? FromMemberId { get; set; }
         public int? ToMemberId { get; set; }
         public decimal? Amount { get; set; }
+        public string? IdempotencyKey { get; set; }
         public DateTime Timestamp { get; set; }
 
         public User? User { get; set; }

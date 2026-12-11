@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using TripService.Application.Expenses;
@@ -11,7 +13,7 @@ namespace TripService.Infrastructure.Tests.Repositories;
 
 public class ExpenseRepositoryTests
 {
-    private static AppDbContext CreateContext()
+    private static AppDbContext CreateContext(params IInterceptor[] interceptors)
     {
         var configuration = new ConfigurationBuilder()
             .AddUserSecrets<ExpenseRepositoryTests>()
@@ -33,6 +35,7 @@ public class ExpenseRepositoryTests
 
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(connectionString)
+            .AddInterceptors(interceptors)
             .Options;
 
         return new AppDbContext(options);
@@ -827,6 +830,22 @@ public class ExpenseRepositoryTests
         user.Name = "Иван";
         user.TbankPaymentUrl = "https://example.com/payment";
 
+        foreach (var status in new[] { "Pending", "Declined" })
+        {
+            context.TripMembers.Add(new TripMember
+            {
+                TripId = tripId,
+                User = new User
+                {
+                    Name = $"Приглашённый участник ({status})",
+                    Phone = $"+7994{Random.Shared.Next(1_000_000, 10_000_000)}"
+                },
+                Role = "Member",
+                Status = status
+            });
+        }
+
+
         await context.SaveChangesAsync();
 
         var repository = new ExpenseRepository(context);
@@ -851,6 +870,7 @@ public class ExpenseRepositoryTests
             tripId,
             CancellationToken.None);
 
+        Assert.Same(transaction, context.Database.CurrentTransaction);
         Assert.Equal(2, source.Members.Count);
 
         var owner = Assert.Single(
@@ -885,6 +905,78 @@ public class ExpenseRepositoryTests
 
         Assert.Empty(source.Settlements);
     }
+    [Fact]
+    public async Task GetBalanceSourceAsync_WhenWriteCommitsDuringRead_ReturnsOneSnapshot()
+    {
+        await using var writerContext = CreateContext();
+        var (tripId, payerId, memberId, userId) = await CreateTripWithMembersAsync(writerContext);
+
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var interceptor = new CommitBeforeExpensesInterceptor(async ct =>
+            {
+                await using var transaction = await writerContext.Database.BeginTransactionAsync(ct);
+                await new ExpenseRepository(writerContext).CreateAsync(
+                    userId, tripId, payerId, "Гостиница", "Accommodation", 1000m,
+                    new[] { new ExpenseShare(payerId, 500m), new ExpenseShare(memberId, 500m) }, ct);
+                writerContext.Logs.Add(new Log
+                {
+                    UserId = userId,
+                    TripId = tripId,
+                    ActionType = "DebtSettled",
+                    ActionMessage = "Погашение долга",
+                    FromMemberId = memberId,
+                    ToMemberId = payerId,
+                    Amount = 500m,
+                    Timestamp = DateTime.UtcNow
+                });
+                await writerContext.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+            });
+
+            await using var readerContext = CreateContext(interceptor);
+            var repository = new ExpenseRepository(readerContext);
+            var snapshot = await repository.GetBalanceSourceAsync(tripId, timeout.Token);
+
+            Assert.True(interceptor.HasCommitted);
+            Assert.Equal(2, snapshot.Members.Count);
+            Assert.Empty(snapshot.Expenses);
+            Assert.Empty(snapshot.Settlements);
+            Assert.Null(readerContext.Database.CurrentTransaction);
+
+            var latest = await repository.GetBalanceSourceAsync(tripId, timeout.Token);
+            Assert.Equal(1000m, Assert.Single(latest.Expenses).TotalAmount);
+            Assert.Equal(new SettlementRecord(memberId, payerId, 500m), Assert.Single(latest.Settlements));
+        }
+        finally
+        {
+            await DeleteTripFixtureAsync(tripId, userId);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetBalanceSourceAsync_WhenExpenseReferencesNonAcceptedMember_Throws(bool changePayerStatus)
+    {
+        await using var context = CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var (tripId, payerId, memberId, userId) = await CreateTripWithMembersAsync(context);
+        var repository = new ExpenseRepository(context);
+
+        await repository.CreateAsync(
+            userId, tripId, payerId, "Гостиница", "Accommodation", 1000m,
+            new[] { new ExpenseShare(memberId, 1000m) }, CancellationToken.None);
+
+        var changedMemberId = changePayerStatus ? payerId : memberId;
+        await context.TripMembers.Where(member => member.Id == changedMemberId)
+            .ExecuteUpdateAsync(update => update.SetProperty(member => member.Status, "Declined"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => repository.GetBalanceSourceAsync(tripId, CancellationToken.None));
+    }
+
     [Fact]
     public async Task GetBalanceSourceAsync_ReturnsDebtSettlements()
     {
@@ -1247,38 +1339,7 @@ public class ExpenseRepositoryTests
         }
         finally
         {
-            await using var cleanupContext = CreateContext();
-
-            await using var cleanupTransaction =
-                await cleanupContext.Database.BeginTransactionAsync();
-
-            await cleanupContext.Logs
-                .Where(l => l.TripId == tripId)
-                .ExecuteDeleteAsync();
-
-            await cleanupContext.ExpenseSplits
-                .Where(s =>
-                    s.MemberId == payerId ||
-                    s.MemberId == memberId)
-                .ExecuteDeleteAsync();
-
-            await cleanupContext.Expenses
-                .Where(e => e.TripId == tripId)
-                .ExecuteDeleteAsync();
-
-            await cleanupContext.TripMembers
-                .Where(m => m.TripId == tripId)
-                .ExecuteDeleteAsync();
-
-            await cleanupContext.Trips
-                .Where(t => t.Id == tripId)
-                .ExecuteDeleteAsync();
-
-            await cleanupContext.Users
-                .Where(u => u.Id == userId)
-                .ExecuteDeleteAsync();
-
-            await cleanupTransaction.CommitAsync();
+            await DeleteTripFixtureAsync(tripId, userId);
         }
     }
     [Fact]
@@ -1347,5 +1408,44 @@ public class ExpenseRepositoryTests
             .AnyAsync(l =>
                 l.TripId == tripId &&
                 l.ActionType == "ExpenseCreated"));
+    }
+
+    private sealed class CommitBeforeExpensesInterceptor(Func<CancellationToken, Task> commit)
+        : DbCommandInterceptor
+    {
+        public bool HasCommitted { get; private set; }
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!HasCommitted && command.CommandText.Contains("FROM expenses AS", StringComparison.Ordinal))
+            {
+                await commit(cancellationToken);
+                HasCommitted = true;
+            }
+
+            return result;
+        }
+    }
+
+    private static async Task DeleteTripFixtureAsync(int tripId, int userId)
+    {
+        await using var context = CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+
+        var expenses = context.Expenses.Where(expense => expense.TripId == tripId);
+        await context.Logs.Where(log => log.TripId == tripId).ExecuteDeleteAsync();
+        await context.ExpenseSplits
+            .Where(split => expenses.Any(expense => expense.Id == split.ExpenseId))
+            .ExecuteDeleteAsync();
+        await expenses.ExecuteDeleteAsync();
+        await context.TripMembers.Where(member => member.TripId == tripId).ExecuteDeleteAsync();
+        await context.Trips.Where(trip => trip.Id == tripId).ExecuteDeleteAsync();
+        await context.Users.Where(user => user.Id == userId).ExecuteDeleteAsync();
+
+        await transaction.CommitAsync();
     }
 }
