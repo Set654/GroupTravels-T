@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TripService.Application.Activities;
 using TripService.Application.Auth.Interfaces;
 using TripService.Application.Expenses;
 using TripService.Application.Flights.Interfaces;
@@ -32,6 +33,8 @@ public static class DependencyInjection
             options.UseNpgsql(connectionString));
 
         services.AddScoped<ITripRepository, TripRepository>();
+
+        services.AddScoped<IActivityRepository, ActivityRepository>();
 
         services.AddScoped<ILogRepository, LogRepository>();
 
