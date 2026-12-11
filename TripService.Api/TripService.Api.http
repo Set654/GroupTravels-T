@@ -106,3 +106,65 @@ GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/logs
 ### Получение истории чужой поездки — 404
 GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/logs
 Authorization: Bearer {{inviteeToken}}
+
+### Авиапоиск — 200 (обновите дату при необходимости)
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/flights/search?origin=MOW&destination=LED&departureDate=2026-12-20
+Authorization: Bearer {{token}}
+
+### Одинаковые IATA — 400
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/flights/search?origin=MOW&destination=MOW&departureDate=2026-12-20
+Authorization: Bearer {{token}}
+
+### Лента расходов — 200
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/expenses
+Authorization: Bearer {{token}}
+
+### Расход поровну — 201 (подставьте реальные memberId)
+POST {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/expenses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "paidByMemberId": 1,
+  "title": "Ужин",
+  "category": "Food",
+  "totalAmount": 1000.00,
+  "splitMode": "Equal",
+  "memberIds": [1, 2, 3]
+}
+
+### Расход с индивидуальными долями — 201 (подставьте реальные memberId)
+POST {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/expenses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "paidByMemberId": 1,
+  "title": "Такси",
+  "category": "Transport",
+  "totalAmount": 600.00,
+  "splits": [
+    { "memberId": 1, "shareAmount": 200.00 },
+    { "memberId": 2, "shareAmount": 400.00 }
+  ]
+}
+
+### Некорректная сумма долей — 400
+POST {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/expenses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "paidByMemberId": 1,
+  "title": "Такси",
+  "category": "Transport",
+  "totalAmount": 600.00,
+  "splits": [{ "memberId": 1, "shareAmount": 200.00 }]
+}
+
+### Получение балансов — 200
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/balances
+Authorization: Bearer {{token}}
+
+### Балансы без JWT — 401
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/balances

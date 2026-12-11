@@ -75,4 +75,12 @@ OpenAPI-спецификация в режиме Development:
 | GET | /api/trips/invitations | Получение входящих приглашений |
 | PUT | /api/trips/{tripId}/invite/respond | Ответ на приглашение |
 
+| GET | /api/trips/{tripId}/logs | История действий |
+| GET | /api/trips/{tripId}/flights/search | Поиск авиабилетов |
+| GET | /api/trips/{tripId}/expenses | Лента расходов |
+| POST | /api/trips/{tripId}/expenses | Создание расхода |
+| GET | /api/trips/{tripId}/balances | Оптимизированные переводы |
+
 Все маршруты, кроме проверки работы сервера, требуют JWT.
+
+Для авиапоиска настройте `PythonFlightSearch:BaseUrl`, `PythonFlightSearch:ApiKey` и `PythonFlightSearch:TimeoutSeconds` через User Secrets. Реальные ключи не сохраняйте в Git.
