@@ -10,7 +10,8 @@ public enum SettlementStatus
     Confirmed,
     Forbidden,
     NotFound,
-    Conflict
+    Conflict,
+    AlreadyConfirmed
 }
 
 public sealed record SettlementResult(

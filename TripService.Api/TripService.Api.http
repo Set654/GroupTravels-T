@@ -196,3 +196,30 @@ Content-Type: application/json
 ### Dashboard balance
 GET {{TripService.Api_HostAddress}}/api/user/balance
 Authorization: Bearer {{token}}
+
+
+### Activities: saved plan (after repository integration)
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/activities
+Authorization: Bearer {{token}}
+
+### Save selected flight (after repository integration)
+POST {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/activities
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Перелёт Москва — Санкт-Петербург",
+  "type": "Flight",
+  "description": "Запланированный рейс SU1234; покупка не подтверждена",
+  "location": "Москва — Санкт-Петербург",
+  "sourceUrl": null,
+  "scheduledAt": "2026-12-15T07:00:00Z"
+}
+
+### Confirm full transfer (after repository integration; replace IDs, amount, token and key)
+POST {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/balances/settle
+Authorization: Bearer {{token}}
+Idempotency-Key: {{settlementKey}}
+Content-Type: application/json
+
+{"fromMemberId":2,"toMemberId":1,"amount":1500.00}

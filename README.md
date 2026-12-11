@@ -96,3 +96,14 @@ OpenAPI-спецификация в режиме Development:
 
 Configure a separate random 32-byte Base64 `Otp:HmacKeyBase64` via User Secrets. Do not reuse the JWT key.
 SMS delivery requires a production implementation of `ISmsSender`. Until then the public send-code endpoint returns 503 by default. For local manual testing only, set `Otp:EnableLocalConsoleDelivery` to `true` in User Secrets and run in Development on loopback; the code is printed in the local console, never returned via HTTP. Do not use this mode on a shared server or behind a proxy. Disable it after local testing. No fixed OTP or real key belongs in Git.
+
+
+## Activities and debt settlement
+
+The API requires registered `IActivityRepository` and `ISettlementRepository` implementations and their database migrations. Do not deploy or merge the API branch until those dependencies are integrated and verified.
+
+- GET /api/trips/{tripId}/activities — saved activities in `{ "activities": [...] }`.
+- POST /api/trips/{tripId}/activities — save manual activity or selected flight; returns 201 with `activityId`, `tripId`, `type`. `scheduledAt` is UTC (Z) or null; `sourceUrl` is null or a valid HTTPS URL. Flights use the same Aviasales URL validator as the search client. Saving a flight is not a payment or booking.
+- POST /api/trips/{tripId}/balances/settle — confirm a full recommended transfer with one `Idempotency-Key` header (1–128 printable ASCII characters without spaces or commas). Reuse the key for an identical retry. Only the debtor or Owner for a virtual debtor may confirm. The repository checks the current transfer and replays atomically.
+
+All three endpoints require JWT and accepted trip membership. External activity import is not implemented by these endpoints.
