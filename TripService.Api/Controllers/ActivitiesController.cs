@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using TripService.Api.Contracts;
 using TripService.Api.Extensions;
 using TripService.Application.Activities;
+using System.Globalization;
 
 namespace TripService.Api.Controllers;
 
@@ -29,8 +30,45 @@ public sealed class ActivitiesController : ControllerBase
         if (!User.TryGetUserId(out int userId)) return Unauthorized();
         try
         {
-            var command = new CreateActivityCommand(request.Title, request.Type, request.Description,
-                request.Location, request.SourceUrl, request.ScheduledAt);
+            DateTime? scheduledAt = null;
+
+            if (request.ScheduledAt is string raw)
+            {
+                if (raw.EndsWith("Z", StringComparison.Ordinal))
+                {
+                    raw = raw[..^1] + "+00:00";
+                }
+
+                string[] formats =
+                [
+                    "yyyy-MM-dd'T'HH:mm:sszzz",
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz"
+                ];
+
+                if (!raw.EndsWith("+00:00", StringComparison.Ordinal) ||
+                    !DateTimeOffset.TryParseExact(
+                        raw,
+                        formats,
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var parsed))
+                {
+                    return Error(
+                        400,
+                        "INVALID_ACTIVITY_DATA",
+                        "Укажите дату и время в UTC либо null.");
+                }
+
+                scheduledAt = parsed.UtcDateTime;
+            }
+
+            var command = new CreateActivityCommand(
+                request.Title,
+                request.Type,
+                request.Description,
+                request.Location,
+                request.SourceUrl,
+                scheduledAt);
             var id = await _service.CreateAsync(userId, tripId, command, ct);
             if (id is null) return TripNotFound();
             return StatusCode(201, new { activityId = id.Value, tripId, type = request.Type!.Trim() });
