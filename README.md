@@ -65,23 +65,39 @@ OpenAPI-спецификация в режиме Development:
  
 ## Локальный запуск API и PostgreSQL в Docker
 
-Из корня репозитория подготовьте `.env`. Команды PowerShell генерируют разные значения для базы, JWT и OTP и сохраняют их в локальный файл.
+Из корня репозитория подготовьте `.env`. Команды PowerShell заполняют недостающие ключи и сохраняют существующие значения.
 
 ```powershell
-if (-not (Test-Path -LiteralPath .env)) {
-    $composeEnv = Get-Content -Raw -LiteralPath .env.example
-    $composeRandom = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-    try {
-        foreach ($composeKey in @('POSTGRES_PASSWORD', 'JWT_SIGNING_KEY_BASE64', 'OTP_HMAC_KEY_BASE64')) {
-            $composeBytes = New-Object byte[] 32
-            $composeRandom.GetBytes($composeBytes)
-            $composeValue = [Convert]::ToBase64String($composeBytes)
-            $composeEnv = $composeEnv.Replace("$composeKey=", "$composeKey=$composeValue")
+$composeEnvPath = Join-Path (Get-Location) '.env'
+$composeEnv = if (Test-Path -LiteralPath $composeEnvPath) {
+    [IO.File]::ReadAllText($composeEnvPath)
+} else {
+    Get-Content -Raw -LiteralPath .env.example
+}
+$composeKeys = @(
+    'POSTGRES_PASSWORD', 'JWT_SIGNING_KEY_BASE64', 'OTP_HMAC_KEY_BASE64',
+    'PYTHON_FLIGHTS_INTERNAL_API_KEY', 'PYTHON_PLACES_INTERNAL_API_KEY'
+)
+$composeRandom = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    foreach ($composeKey in $composeKeys) {
+        $composeLine = [regex]::Match($composeEnv, "(?m)^${composeKey}=([^\r\n]*)")
+        if ($composeLine.Success -and -not [string]::IsNullOrWhiteSpace($composeLine.Groups[1].Value)) {
+            continue
         }
-        [IO.File]::WriteAllText((Join-Path (Get-Location) '.env'), $composeEnv)
-    } finally {
-        $composeRandom.Dispose()
+        $composeBytes = New-Object byte[] 32
+        $composeRandom.GetBytes($composeBytes)
+        $composeAssignment = "$composeKey=$([Convert]::ToBase64String($composeBytes))"
+        if ($composeLine.Success) {
+            $composeEnv = $composeEnv.Remove($composeLine.Index, $composeLine.Length)
+            $composeEnv = $composeEnv.Insert($composeLine.Index, $composeAssignment)
+        } else {
+            $composeEnv = $composeEnv.TrimEnd() + [Environment]::NewLine + $composeAssignment + [Environment]::NewLine
+        }
     }
+    [IO.File]::WriteAllText($composeEnvPath, $composeEnv)
+} finally {
+    $composeRandom.Dispose()
 }
 ```
 
@@ -98,7 +114,28 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health/live
 
 API доступен на `http://127.0.0.1:8080`, а OpenAPI — по `/openapi/v1.json`. Порт можно изменить через `TTRAVEL_API_PORT` в `.env`. PostgreSQL доступен контейнерам внутри сети Compose и хранит данные в томе `postgres-data`. Команда `docker compose down` останавливает сервисы и сохраняет том. Пароль базы применяется при первом создании тома.
 
-Этот файл Compose поднимает API и базу для локальной разработки. Для поиска и импорта требуются Python-сервисы, а для отправки SMS — настроенный провайдер. Локальный `.env` содержит секреты и исключён из Git и контекста сборки.
+Базовый Compose поднимает API и базу для локальной разработки. Для отправки SMS потребуется настроенный провайдер. Локальный `.env` содержит секреты и исключён из Git и контекста сборки.
+
+### Запуск с авиапоиском и Places
+
+Дополнение `compose.python.yaml` подключает два FastAPI-сервиса к тому же API. Исходники Python остаются в отдельных рабочих копиях на проверенных коммитах. Если соседних каталогов ещё нет, создайте их из корня репозитория.
+
+```powershell
+git fetch origin
+git worktree add --detach ../GroupTravels-T-Python-Flights 6f6ba0914f4f621bf5f36a3c15d322af905a978c
+git worktree add --detach ../GroupTravels-T-Python-Places 8de7090ea08c172ad2a066508c9a51034fb5c8b9
+```
+
+Выполните генерацию ключей выше и заполните `TRAVELPAYOUTS_TOKEN` и `GEOAPIFY_API_KEY` в `.env` репозитория C#. `PYTHON_FLIGHTS_INTERNAL_API_KEY` и `PYTHON_PLACES_INTERNAL_API_KEY` используются для межсервисных запросов. Каждый из них генерируется отдельно от токенов провайдеров.
+
+```powershell
+docker compose -f compose.yaml -f compose.python.yaml config --quiet
+docker compose -f compose.yaml -f compose.python.yaml up --build -d
+docker compose -f compose.yaml -f compose.python.yaml ps -a
+Invoke-RestMethod http://127.0.0.1:8080/api/health/live
+```
+
+В этой конфигурации .NET обращается к `http://flights:8000/` и `http://places:8001/` внутри сети Compose. Docker публикует только порт .NET API на loopback. Проверки `/health` показывают, что экземпляры Python отвечают. Работу внешних провайдеров подтверждают отдельные запросы поиска и импорта.
 
 Реализованные API-маршруты
 | Метод | Маршрут | Назначение |
