@@ -21,11 +21,8 @@ export function Modal({ children, className = '', onClose }) {
   return <div className="modal-backdrop" onClick={event => { if (event.target === event.currentTarget && onClose) onClose(); }}><section className={`modal ${className}`} role="dialog" aria-modal="true">{children}</section></div>;
 }
 
-export function Avatar({ name = '', size = 32, photo = false }) {
-  const [failed, setFailed] = useState(false);
-  const index = ['Алексей', 'Елена', 'Игорь', 'Марина'].indexOf(name);
-  const colors = ['#fff3b0', '#c6f7a9', '#b0d1ff', '#ffc799'];
-  return <span className="avatar" style={{width:size,height:size,backgroundColor:colors[(index < 0 ? 0 : index)]}}>{photo && index >= 0 && !failed ? <img src={`/assets/avatar-${index + 1}.png`} alt={name} onError={() => setFailed(true)} /> : name.charAt(0).toUpperCase() || 'А'}</span>;
+export function Avatar({ name = '', size = 32 }) {
+  return <span className="avatar" style={{width:size,height:size,backgroundColor:'#fff3b0'}}>{name.charAt(0).toUpperCase() || 'А'}</span>;
 }
 
 export function Icon({ name, className = '' }) {

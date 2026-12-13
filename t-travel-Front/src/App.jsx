@@ -25,31 +25,42 @@ function TripRoute({ trips, user, onUpdate, mode }) {
 export default function App() {
   const [user, setUser] = useState(() => api.getSession());
   const [trips, setTrips] = useState([]);
+  const [balance, setBalance] = useState(null);
+  const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const navigate = useNavigate();
   useEffect(() => {
-    if (!user) {setTrips([]); setLoading(false); return;}
+    const unauthorized = () => { setUser(null); setTrips([]); setBalance(null); navigate('/login', { replace: true }); };
+    window.addEventListener('ttravel:unauthorized', unauthorized);
+    return () => window.removeEventListener('ttravel:unauthorized', unauthorized);
+  }, [navigate]);
+  useEffect(() => {
+    if (!user) {setTrips([]); setBalance(null); setLoading(false); return;}
     let active = true;
     setError('');
     setLoading(true);
-    api.getTrips().then(items => { if (active) setTrips(items); }).catch(e => { if (active) setError(e.message); }).finally(() => { if (active) setLoading(false); });
+    Promise.all([api.getProfile(), api.getTrips(), api.getBalance()]).then(([profile, items, overall]) => { if (active) { setUser(profile); setTrips(items); setBalance(overall); } }).catch(e => { if (active) setError(e.message); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [user]);
+  }, [user?.userId, retry]);
 
   function updateTrip(trip) {
     setTrips(list => list.some(item => item.id === trip.id) ? list.map(item => item.id === trip.id ? trip : item) : [trip,...list]);
   }
-  function logout() {api.logout(); setUser(null); navigate('/login',{replace:true});}
+  function login(profile) {
+    setTrips([]); setBalance(null); setError(''); setLoading(true);
+    setUser(profile); setRetry(value => value + 1);
+  }
+  function logout() {api.logout(); setTrips([]); setBalance(null); setUser(null); navigate('/login',{replace:true});}
   function protect(content) {
     if (!user) return <Navigate to="/login" replace/>;
-    return <Layout user={user} onLogout={logout}>{loading ? <main className="container loading">Загрузка…</main> : error ? <main className="container loading">{error}</main> : content}</Layout>;
+    return <Layout user={user} onLogout={logout}>{error ? <main className="container loading">{error}<Button onClick={() => setRetry(value => value + 1)}>Повторить</Button></main> : loading || !balance ? <main className="container loading">Загрузка…</main> : content}</Layout>;
   }
   return <Routes>
     <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} replace/>}/>
-    <Route path="/login" element={<AuthPage onLogin={setUser}/>}/>
-    <Route path="/dashboard" element={protect(<DashboardPage trips={trips} user={user}/>)}/>
-    <Route path="/trips/new" element={protect(<><DashboardPage trips={trips} user={user}/><CreateTripPage onClose={()=>navigate('/dashboard')} onCreated={trip=>{updateTrip(trip); navigate(`/trips/${trip.id}/invite?new=1`);}}/></>)}/>
+    <Route path="/login" element={<AuthPage onLogin={login}/>}/>
+    <Route path="/dashboard" element={protect(<DashboardPage trips={trips} user={user} balance={balance}/>)}/>
+    <Route path="/trips/new" element={protect(<><DashboardPage trips={trips} user={user} balance={balance}/><CreateTripPage onClose={()=>navigate('/dashboard')} onCreated={trip=>{updateTrip(trip); navigate(`/trips/${trip.id}/invite?new=1`);}}/></>)}/>
     <Route path="/trips/:tripId" element={protect(<TripRoute trips={trips} user={user} onUpdate={updateTrip}/>)}/>
     <Route path="/trips/:tripId/invite" element={protect(<TripRoute trips={trips} user={user} onUpdate={updateTrip} mode="invite"/>)}/>
     <Route path="/trips/:tripId/expenses/new" element={protect(<TripRoute trips={trips} user={user} onUpdate={updateTrip} mode="expense"/>)}/>

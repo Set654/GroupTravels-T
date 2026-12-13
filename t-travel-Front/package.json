@@ -7,13 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:demo": "node scripts/test-demo.mjs",
+    "test:api": "node scripts/test-api.mjs",
     "test:calendar": "node scripts/test-calendar.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.1",
+    "react-router-dom": "7.18.7",
     "@fontsource/onest": "^5.0.0"
   },
   "devDependencies": {
