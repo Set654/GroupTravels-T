@@ -63,6 +63,43 @@ dotnet run --project TripService.Api --launch-profile https
 OpenAPI-спецификация в режиме Development:
  `https://localhost:7247/openapi/v1.json`
  
+## Локальный запуск API и PostgreSQL в Docker
+
+Из корня репозитория подготовьте `.env`. Команды PowerShell генерируют разные значения для базы, JWT и OTP и сохраняют их в локальный файл.
+
+```powershell
+if (-not (Test-Path -LiteralPath .env)) {
+    $composeEnv = Get-Content -Raw -LiteralPath .env.example
+    $composeRandom = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        foreach ($composeKey in @('POSTGRES_PASSWORD', 'JWT_SIGNING_KEY_BASE64', 'OTP_HMAC_KEY_BASE64')) {
+            $composeBytes = New-Object byte[] 32
+            $composeRandom.GetBytes($composeBytes)
+            $composeValue = [Convert]::ToBase64String($composeBytes)
+            $composeEnv = $composeEnv.Replace("$composeKey=", "$composeKey=$composeValue")
+        }
+        [IO.File]::WriteAllText((Join-Path (Get-Location) '.env'), $composeEnv)
+    } finally {
+        $composeRandom.Dispose()
+    }
+}
+```
+
+Для запуска нужен Docker с командой `docker compose`.
+
+```powershell
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps -a
+Invoke-RestMethod http://127.0.0.1:8080/api/health/live
+```
+
+Сначала `db` поднимает PostgreSQL 18, затем одноразовый сервис `migrate` выполняет идемпотентный SQL из миграций EF Core. API стартует после успешного завершения `migrate`. При ошибке миграции причину можно посмотреть через `docker compose logs migrate`.
+
+API доступен на `http://127.0.0.1:8080`, а OpenAPI — по `/openapi/v1.json`. Порт можно изменить через `TTRAVEL_API_PORT` в `.env`. PostgreSQL доступен контейнерам внутри сети Compose и хранит данные в томе `postgres-data`. Команда `docker compose down` останавливает сервисы и сохраняет том. Пароль базы применяется при первом создании тома.
+
+Этот файл Compose поднимает API и базу для локальной разработки. Для поиска и импорта требуются Python-сервисы, а для отправки SMS — настроенный провайдер. Локальный `.env` содержит секреты и исключён из Git и контекста сборки.
+
 Реализованные API-маршруты
 | Метод | Маршрут | Назначение |
 | GET | /api/health/live | Проверка работы сервера |
