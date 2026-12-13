@@ -47,6 +47,9 @@ services:
       Jwt__ExpirationMinutes: 60
       Jwt__SigningKeyBase64: "${JWT_SIGNING_KEY_BASE64:?Set JWT_SIGNING_KEY_BASE64 in .env}"
       Otp__HmacKeyBase64: "${OTP_HMAC_KEY_BASE64:?Set OTP_HMAC_KEY_BASE64 in .env}"
+      SmsPilot__ApiKey: "${SMSPILOT_API_KEY:-}"
+      SmsPilot__Sender: "${SMSPILOT_SENDER:-INFORM}"
+      SmsPilot__TestMode: "${SMSPILOT_TEST_MODE:-true}"
       SmsRu__ApiId: "${SMS_RU_API_ID:-}"
       SmsRu__Sender: "${SMS_RU_SENDER:-}"
       SmsRu__TestMode: "${SMS_RU_TEST_MODE:-true}"

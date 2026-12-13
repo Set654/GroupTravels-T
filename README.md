@@ -116,6 +116,14 @@ API доступен на `http://127.0.0.1:8080`, а OpenAPI — по `/openapi
 
 Базовый Compose поднимает API и базу для локальной разработки. Локальный `.env` содержит секреты и исключён из Git и контекста сборки.
 
+### SMSPILOT
+
+В локальном `.env` задайте `SMSPILOT_API_KEY` из личного кабинета. По умолчанию используется общее имя `INFORM`, его можно изменить через `SMSPILOT_SENDER`. Сообщение использует общий шаблон «Код подтверждения». Если настроены ключи обоих шлюзов, API выбирает SMSPILOT.
+
+Первый прогон выполняйте с `SMSPILOT_TEST_MODE=true`. Пересоздайте API и вызовите `POST /api/auth/phone/send-code`. Ответ `200` с `{"status":"Sent"}` подтверждает приём запроса эмулятором SMSPILOT. Для проверки получения кода на телефоне после согласования цены и номера установите `SMSPILOT_TEST_MODE=false` и пересоздайте API.
+
+Без Compose настройте `SmsPilot:ApiKey`, `SmsPilot:Sender` и `SmsPilot:TestMode` через User Secrets или переменные окружения. Тестовый режим включён по умолчанию. [Документация API SMSPILOT](https://smspilot.ru/apikey.php?tab=api1).
+
 ### SMS.RU
 
 В локальном `.env` задайте `SMS_RU_API_ID` из кабинета SMS.RU. Даже в тестовом режиме SMS.RU требует одобренное буквенное имя отправителя. Укажите его в `SMS_RU_SENDER` или настройте в кабинете отправителем по умолчанию. Если в кабинете ещё нет одобренного имени, SMS.RU возвращает код `221`, а .NET API отвечает `503 SMS_SERVICE_UNAVAILABLE`. Оставьте `SMS_RU_TEST_MODE=true` для первого прогона и пересоздайте API.
@@ -207,7 +215,7 @@ docker compose -f compose.yaml -f compose.web.yaml up --build -d
 - GET /api/user/balance — `{ "owedToMe": 0, "iOwe": 0 }` in RUB (JWT), sums positive and negative per-trip balances separately.
 
 Configure a separate random 32-byte Base64 `Otp:HmacKeyBase64` via User Secrets. Do not reuse the JWT key.
-The API uses SMS.RU when `SmsRu:ApiId` is configured. Without an SMS.RU key, the public send-code endpoint returns 503 by default. For local manual testing only, set `Otp:EnableLocalConsoleDelivery` to `true` in User Secrets and run in Development on loopback; the code is printed in the local console, never returned via HTTP. Do not use this mode on a shared server or behind a proxy. Disable it after local testing. No fixed OTP or real key belongs in Git.
+The API selects SMSPILOT when `SmsPilot:ApiKey` is configured, or SMS.RU when `SmsRu:ApiId` is configured. Without a provider key, the public send-code endpoint returns 503 by default. For local manual testing only, set `Otp:EnableLocalConsoleDelivery` to `true` in User Secrets and run in Development on loopback; the code is printed in the local console, never returned via HTTP. Do not use this mode on a shared server or behind a proxy. Disable it after local testing. No fixed OTP or real key belongs in Git.
 
 
 ## Activities and debt settlement

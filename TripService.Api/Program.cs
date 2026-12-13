@@ -32,23 +32,31 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(new OtpCodeProtector(
     builder.Configuration["Otp:HmacKeyBase64"]));
+var smsPilot = builder.Configuration.GetSection(SmsPilotOptions.SectionName);
 var smsRu = builder.Configuration.GetSection(SmsRuOptions.SectionName);
-if (string.IsNullOrWhiteSpace(smsRu[nameof(SmsRuOptions.ApiId)]))
+IHttpClientBuilder? smsClient = null;
+if (!string.IsNullOrWhiteSpace(smsPilot[nameof(SmsPilotOptions.ApiKey)]))
 {
-    builder.Services.AddScoped<ISmsSender, LocalDevelopmentSmsSender>();
+    builder.Services.Configure<SmsPilotOptions>(smsPilot);
+    smsClient = builder.Services.AddHttpClient<ISmsSender, SmsPilotSender>();
+}
+else if (!string.IsNullOrWhiteSpace(smsRu[nameof(SmsRuOptions.ApiId)]))
+{
+    builder.Services.Configure<SmsRuOptions>(smsRu);
+    smsClient = builder.Services.AddHttpClient<ISmsSender, SmsRuSender>();
 }
 else
 {
-    builder.Services.Configure<SmsRuOptions>(smsRu);
-    builder.Services.AddHttpClient<ISmsSender, SmsRuSender>(client =>
-            client.Timeout = TimeSpan.FromSeconds(10))
-        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false
-        })
-        .RemoveAllLoggers();
+    builder.Services.AddScoped<ISmsSender, LocalDevelopmentSmsSender>();
 }
+
+smsClient?.ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false
+    })
+    .RemoveAllLoggers();
 
 builder.Services.AddJwtAuthentication(builder.Configuration);
 
