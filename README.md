@@ -139,13 +139,20 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health/live
 
 ### Запуск с React
 
-Текущая сборка `frontend1` работает в деморежиме. Она хранит поездки в браузере и использует код `1234` для демонстрационного входа. Прокси `/api/` уже направляет запросы в .NET по тому же адресу, с которого открывается интерфейс.
+Сборка `frontend1` использует .NET API через прокси `/api/`. Поездки, расходы и погашения хранятся в PostgreSQL. Отправка OTP через веб-прокси требует настроенного SMS-провайдера.
 
 Из корня репозитория подготовьте соседнюю рабочую копию фронтенда, если её ещё нет.
 
 ```powershell
 git fetch origin
-git worktree add --detach ../GroupTravels-T-Frontend 3750ec5463766ff1245f95be9df923e22aa915eb
+git worktree add --detach ../GroupTravels-T-Frontend 6427a4719370112dd99719043ed74b0a8c1261de
+```
+
+Если соседняя рабочая копия уже есть, переключите её на проверенный коммит.
+
+```powershell
+git fetch origin
+git -C ../GroupTravels-T-Frontend switch --detach 6427a4719370112dd99719043ed74b0a8c1261de
 ```
 
 Запуск с базой и .NET API.
