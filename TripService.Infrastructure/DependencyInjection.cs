@@ -2,11 +2,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using TripService.Application.Activities;
 using TripService.Application.Auth.Interfaces;
 using TripService.Application.Expenses;
 using TripService.Application.Flights.Interfaces;
 using TripService.Application.Logs;
+using TripService.Application.Places;
 using TripService.Application.Trips;
 using TripService.Application.Users;
 using TripService.Infrastructure.Configuration;
@@ -14,6 +16,7 @@ using TripService.Infrastructure.Flights;
 using TripService.Infrastructure.Options;
 using TripService.Infrastructure.Persistence;
 using TripService.Infrastructure.Persistence.Repositories;
+using TripService.Infrastructure.Places;
 using TripService.Infrastructure.Repositories;
 
 namespace TripService.Infrastructure;
@@ -79,6 +82,27 @@ public static class DependencyInjection
             {
                 AllowAutoRedirect = false
             });
+
+        services.Configure<PythonPlacesOptions>(configuration.GetSection(PythonPlacesOptions.SectionName));
+        services.AddHttpClient<IPlacesClient, PlacesClient>((serviceProvider, client) =>
+            {
+                var options = serviceProvider.GetRequiredService<IOptions<PythonPlacesOptions>>().Value;
+                if (!Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var address) ||
+                    (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps) ||
+                    string.IsNullOrEmpty(address.Host) || address.UserInfo.Length != 0 ||
+                    address.Query.Length != 0 || address.Fragment.Length != 0)
+                {
+                    throw new InvalidOperationException("Некорректный PythonPlaces:BaseUrl.");
+                }
+
+                if (options.TimeoutSeconds <= 0)
+                    throw new InvalidOperationException("PythonPlaces:TimeoutSeconds должен быть положительным.");
+
+                client.BaseAddress = address;
+                client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .RedactLoggedHeaders(new[] { PlacesClient.ApiKeyHeader });
 
         return services;
     }
