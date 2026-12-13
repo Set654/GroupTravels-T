@@ -30,9 +30,10 @@ public class ActivityRepositoryTests
         var activityId = await repository.CreateAsync(userId, tripId, Flight, CancellationToken.None);
 
         var activity = Assert.Single(await repository.ListAsync(tripId, CancellationToken.None));
-        Assert.Equal(new ActivityInfo(
+        Assert.Equivalent(new ActivityInfo(
             activityId, tripId, Flight.Title!, Flight.Type!, Flight.Description,
-            Flight.Location!, Flight.SourceUrl, Flight.ScheduledAt), activity);
+            Flight.Location!, Flight.SourceUrl, Flight.ScheduledAt), activity, strict: true);
+        Assert.Empty(activity.Attributions);
         Assert.Equal(DateTimeKind.Utc, activity.ScheduledAt!.Value.Kind);
 
         var log = await context.Logs.AsNoTracking().SingleAsync(log => log.TripId == tripId);
@@ -40,6 +41,89 @@ public class ActivityRepositoryTests
         Assert.Equal("ActivityAdded", log.ActionType);
         Assert.Contains(Flight.Title!, log.ActionMessage);
         Assert.Equal(DateTimeKind.Utc, log.Timestamp.Kind);
+    }
+
+    [Fact]
+    public async Task CreateAndListAsync_RoundTripsAttributionsFromJsonb()
+    {
+        await using var context = CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var (tripId, userId) = await SeedTripAsync(context);
+        var trips = new TripRepository(context);
+        var service = new ActivityService(new ActivityRepository(context, trips), trips);
+        var command = new CreateActivityCommand(
+            "Место в поездке", "Sight", "Описание места", "Томск", null, null,
+            [
+                new(" Geoapify ", "https://www.geoapify.com/"),
+                new("OpenStreetMap contributors", "https://www.openstreetmap.org/copyright")
+            ]);
+
+        var activityId = await service.CreateAsync(userId, tripId, command, CancellationToken.None);
+        context.ChangeTracker.Clear();
+        var activity = Assert.Single((await service.ListAsync(userId, tripId, CancellationToken.None))!);
+        var columnKind = await context.Database.SqlQuery<string>(
+            $"SELECT pg_typeof(attributions)::text AS \"Value\" FROM trip_activity WHERE activity_id = {activityId}")
+            .SingleAsync();
+
+        Assert.Equal(activityId, activity.ActivityId);
+        Assert.Equal("jsonb", columnKind);
+        Assert.Equal(new[]
+        {
+            new ActivityAttribution("Geoapify", "https://www.geoapify.com/"),
+            new ActivityAttribution("OpenStreetMap contributors", "https://www.openstreetmap.org/copyright")
+        }, activity.Attributions);
+    }
+
+    [Fact]
+    public async Task ListAsync_WhenRowOmitsColumn_ReadsDatabaseDefault()
+    {
+        await using var context = CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var (tripId, _) = await SeedTripAsync(context);
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO trip_activity (trip_id, title, type, location) VALUES ({tripId}, 'Поездка', 'Sight', 'Томск')");
+        var repository = new ActivityRepository(context, new TripRepository(context));
+
+        var activity = Assert.Single(await repository.ListAsync(tripId, CancellationToken.None));
+
+        Assert.Equal("Поездка", activity.Title);
+        Assert.Empty(activity.Attributions);
+    }
+
+    [Theory]
+    [InlineData(null, "https://www.geoapify.com/")]
+    [InlineData("  ", "https://www.geoapify.com/")]
+    [InlineData("Geoapify", null)]
+    [InlineData("Geoapify", "http://www.geoapify.com/")]
+    [InlineData("Geoapify", "https://www.geoapify.com:8080/")]
+    public async Task CreateAsync_WhenAttributionIsInvalid_RejectsWithoutWriting(string? name, string? url)
+    {
+        await using var context = CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var (tripId, userId) = await SeedTripAsync(context);
+        var repository = new ActivityRepository(context, new TripRepository(context));
+        var command = Flight with { Attributions = [new(name, url)] };
+
+        var error = await Assert.ThrowsAsync<ActivityValidationException>(
+            () => repository.CreateAsync(userId, tripId, command, CancellationToken.None));
+
+        Assert.Equal("INVALID_ACTIVITY_ATTRIBUTIONS", error.Code);
+        Assert.False(await context.TripActivities.AnyAsync(activity => activity.TripId == tripId));
+        Assert.False(await context.Logs.AnyAsync(log => log.TripId == tripId));
+    }
+
+    [Fact]
+    public void ValidateAttributions_EnforcesSizeLimitsAndRejectsNullElements()
+    {
+        const string url = "https://www.geoapify.com/";
+        var valid = new ActivityAttributionInput(new string('a', 200), url);
+        Assert.Equal(10, ActivityAttributionValidator.Normalize(Enumerable.Repeat(valid, 10).ToArray()).Count);
+        Assert.Throws<ActivityValidationException>(
+            () => ActivityAttributionValidator.Normalize(Enumerable.Repeat(valid, 11).ToArray()));
+        Assert.Throws<ActivityValidationException>(
+            () => ActivityAttributionValidator.Normalize([new(new string('a', 201), url)]));
+        Assert.Throws<ActivityValidationException>(
+            () => ActivityAttributionValidator.Normalize([null]));
     }
 
     [Fact]

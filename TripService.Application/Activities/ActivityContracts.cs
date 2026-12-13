@@ -1,4 +1,6 @@
-﻿namespace TripService.Application.Activities;
+﻿using TripService.Domain.Entities;
+
+namespace TripService.Application.Activities;
 
 public sealed record CreateActivityCommand(
     string? Title,
@@ -6,7 +8,10 @@ public sealed record CreateActivityCommand(
     string? Description,
     string? Location,
     string? SourceUrl,
-    DateTime? ScheduledAt);
+    DateTime? ScheduledAt,
+    IReadOnlyList<ActivityAttributionInput?>? Attributions = null);
+
+public sealed record ActivityAttributionInput(string? Name, string? Url);
 
 public sealed record ActivityInfo(
     int ActivityId,
@@ -16,7 +21,10 @@ public sealed record ActivityInfo(
     string? Description,
     string Location,
     string? SourceUrl,
-    DateTime? ScheduledAt);
+    DateTime? ScheduledAt)
+{
+    public IReadOnlyList<ActivityAttribution> Attributions { get; init; } = [];
+}
 
 public interface IActivityRepository
 {

@@ -68,7 +68,8 @@ public sealed class ActivitiesController : ControllerBase
                 request.Description,
                 request.Location,
                 request.SourceUrl,
-                scheduledAt);
+                scheduledAt,
+                request.Attributions);
             var id = await _service.CreateAsync(userId, tripId, command, ct);
             if (id is null) return TripNotFound();
             return StatusCode(201, new { activityId = id.Value, tripId, type = request.Type!.Trim() });

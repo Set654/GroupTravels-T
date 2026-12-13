@@ -59,12 +59,17 @@ public sealed class ActivityService
                 throw new ActivityValidationException("INVALID_SOURCE_URL", "Некорректная или недопустимая ссылка.");
         }
 
-        return new CreateActivityCommand(title, type, string.IsNullOrWhiteSpace(description) ? null : description,
-            location, url, command.ScheduledAt);
+        return command with
+        {
+            Title = title,
+            Type = type,
+            Description = string.IsNullOrWhiteSpace(description) ? null : description,
+            Location = location
+        };
     }
 
     // Manual links are stored only, never fetched by this service.
-    private static bool IsSafeHttpsUrl(string url) =>
+    internal static bool IsSafeHttpsUrl(string url) =>
         url.Length is > 0 and <= 16384 &&
         !url.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c == '\\') &&
         Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
