@@ -47,6 +47,9 @@ services:
       Jwt__ExpirationMinutes: 60
       Jwt__SigningKeyBase64: "${JWT_SIGNING_KEY_BASE64:?Set JWT_SIGNING_KEY_BASE64 in .env}"
       Otp__HmacKeyBase64: "${OTP_HMAC_KEY_BASE64:?Set OTP_HMAC_KEY_BASE64 in .env}"
+      SmsRu__ApiId: "${SMS_RU_API_ID:-}"
+      SmsRu__Sender: "${SMS_RU_SENDER:-}"
+      SmsRu__TestMode: "${SMS_RU_TEST_MODE:-true}"
     ports:
       - "127.0.0.1:${TTRAVEL_API_PORT:-8080}:8080"
 

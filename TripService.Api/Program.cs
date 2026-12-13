@@ -9,6 +9,8 @@ using TripService.Application.Auth;
 using TripService.Application.Auth.Interfaces;
 using TripService.Application.Users;
 using TripService.Api.Authentication;
+using TripService.Infrastructure.Authentication;
+using TripService.Infrastructure.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -30,7 +32,23 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(new OtpCodeProtector(
     builder.Configuration["Otp:HmacKeyBase64"]));
-builder.Services.AddScoped<ISmsSender, LocalDevelopmentSmsSender>();
+var smsRu = builder.Configuration.GetSection(SmsRuOptions.SectionName);
+if (string.IsNullOrWhiteSpace(smsRu[nameof(SmsRuOptions.ApiId)]))
+{
+    builder.Services.AddScoped<ISmsSender, LocalDevelopmentSmsSender>();
+}
+else
+{
+    builder.Services.Configure<SmsRuOptions>(smsRu);
+    builder.Services.AddHttpClient<ISmsSender, SmsRuSender>(client =>
+            client.Timeout = TimeSpan.FromSeconds(10))
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false
+        })
+        .RemoveAllLoggers();
+}
 
 builder.Services.AddJwtAuthentication(builder.Configuration);
 

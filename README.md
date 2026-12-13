@@ -114,7 +114,19 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health/live
 
 API доступен на `http://127.0.0.1:8080`, а OpenAPI — по `/openapi/v1.json`. Порт можно изменить через `TTRAVEL_API_PORT` в `.env`. PostgreSQL доступен контейнерам внутри сети Compose и хранит данные в томе `postgres-data`. Команда `docker compose down` останавливает сервисы и сохраняет том. Пароль базы применяется при первом создании тома.
 
-Базовый Compose поднимает API и базу для локальной разработки. Для отправки SMS потребуется настроенный провайдер. Локальный `.env` содержит секреты и исключён из Git и контекста сборки.
+Базовый Compose поднимает API и базу для локальной разработки. Локальный `.env` содержит секреты и исключён из Git и контекста сборки.
+
+### SMS.RU
+
+В локальном `.env` задайте `SMS_RU_API_ID` из кабинета SMS.RU. При необходимости укажите согласованное имя в `SMS_RU_SENDER`. Без него SMS.RU использует отправителя кабинета по умолчанию. Оставьте `SMS_RU_TEST_MODE=true` для первого прогона и пересоздайте API.
+
+```powershell
+docker compose -f compose.yaml -f compose.web.yaml up --build -d --no-deps api
+```
+
+Отправьте запрос к `POST /api/auth/phone/send-code` с номером участника тестирования. Если SMS.RU примет запрос, .NET API вернёт `200` и `{"status":"Sent"}`. В этом режиме провайдер имитирует отправку без SMS и списаний. Проверку получения кода и входа проводите после согласования имени и бюджета. Для неё задайте `SMS_RU_TEST_MODE=false`, пересоздайте API и используйте номер участника с его согласия.
+
+При запуске .NET без Compose используются параметры `SmsRu:ApiId`, `SmsRu:Sender` и `SmsRu:TestMode` через User Secrets или переменные окружения. Тестовый режим включён по умолчанию. Документация провайдера доступна в [справке SMS.RU](https://sms.ru/docs/api/api_group_sms/send).
 
 ### Запуск с авиапоиском и Places
 
@@ -195,7 +207,7 @@ docker compose -f compose.yaml -f compose.web.yaml up --build -d
 - GET /api/user/balance — `{ "owedToMe": 0, "iOwe": 0 }` in RUB (JWT), sums positive and negative per-trip balances separately.
 
 Configure a separate random 32-byte Base64 `Otp:HmacKeyBase64` via User Secrets. Do not reuse the JWT key.
-SMS delivery requires a production implementation of `ISmsSender`. Until then the public send-code endpoint returns 503 by default. For local manual testing only, set `Otp:EnableLocalConsoleDelivery` to `true` in User Secrets and run in Development on loopback; the code is printed in the local console, never returned via HTTP. Do not use this mode on a shared server or behind a proxy. Disable it after local testing. No fixed OTP or real key belongs in Git.
+The API uses SMS.RU when `SmsRu:ApiId` is configured. Without an SMS.RU key, the public send-code endpoint returns 503 by default. For local manual testing only, set `Otp:EnableLocalConsoleDelivery` to `true` in User Secrets and run in Development on loopback; the code is printed in the local console, never returned via HTTP. Do not use this mode on a shared server or behind a proxy. Disable it after local testing. No fixed OTP or real key belongs in Git.
 
 
 ## Activities and debt settlement
