@@ -118,7 +118,7 @@ API доступен на `http://127.0.0.1:8080`, а OpenAPI — по `/openapi
 
 ### SMS.RU
 
-В локальном `.env` задайте `SMS_RU_API_ID` из кабинета SMS.RU. При необходимости укажите согласованное имя в `SMS_RU_SENDER`. Без него SMS.RU использует отправителя кабинета по умолчанию. Оставьте `SMS_RU_TEST_MODE=true` для первого прогона и пересоздайте API.
+В локальном `.env` задайте `SMS_RU_API_ID` из кабинета SMS.RU. Даже в тестовом режиме SMS.RU требует одобренное буквенное имя отправителя. Укажите его в `SMS_RU_SENDER` или настройте в кабинете отправителем по умолчанию. Если в кабинете ещё нет одобренного имени, SMS.RU возвращает код `221`, а .NET API отвечает `503 SMS_SERVICE_UNAVAILABLE`. Оставьте `SMS_RU_TEST_MODE=true` для первого прогона и пересоздайте API.
 
 ```powershell
 docker compose -f compose.yaml -f compose.web.yaml up --build -d --no-deps api
