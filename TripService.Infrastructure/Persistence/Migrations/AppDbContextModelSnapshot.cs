@@ -323,6 +323,13 @@ namespace TripService.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Attributions")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("attributions")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -362,7 +369,10 @@ namespace TripService.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TripId");
 
-                    b.ToTable("trip_activity", (string)null);
+                    b.ToTable("trip_activity", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_trip_activity_attributions_array", "jsonb_typeof(attributions) = 'array'");
+                        });
                 });
 
             modelBuilder.Entity("TripService.Domain.Entities.TripMember", b =>

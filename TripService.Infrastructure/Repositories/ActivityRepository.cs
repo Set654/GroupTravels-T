@@ -47,7 +47,8 @@ public sealed class ActivityRepository : IActivityRepository
             Description = command.Description,
             Location = command.Location,
             SourceUrl = command.SourceUrl,
-            ScheduledAt = command.ScheduledAt
+            ScheduledAt = command.ScheduledAt,
+            Attributions = ActivityAttributionValidator.Normalize(command.Attributions)
         };
 
         var log = new Log
@@ -92,7 +93,10 @@ public sealed class ActivityRepository : IActivityRepository
                 activity.Description,
                 activity.Location,
                 activity.SourceUrl,
-                activity.ScheduledAt))
+                activity.ScheduledAt)
+            {
+                Attributions = activity.Attributions
+            })
             .ToListAsync(ct);
     }
 }

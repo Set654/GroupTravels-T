@@ -10,6 +10,7 @@ namespace TripService.Domain.Entities;
         public required string Location { get; set; }
         public string? SourceUrl { get; set; }
         public DateTime? ScheduledAt { get; set; }
+        public List<ActivityAttribution> Attributions { get; set; } = [];
         public Trip Trip { get; set; } = null!;
 
     }

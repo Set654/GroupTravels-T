@@ -1,4 +1,6 @@
-﻿namespace TripService.Api.Contracts;
+﻿using TripService.Application.Activities;
+
+namespace TripService.Api.Contracts;
 
 public sealed class CreateActivityRequest
 {
@@ -8,4 +10,5 @@ public sealed class CreateActivityRequest
     public string? Location { get; set; }
     public string? SourceUrl { get; set; }
     public string? ScheduledAt { get; set; }
+    public IReadOnlyList<ActivityAttributionInput?>? Attributions { get; set; }
 }
