@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { api } from './api/api.js';
 import { Button, Footer, Header } from './components/ui.jsx';
@@ -44,14 +44,23 @@ export default function App() {
     return () => { active = false; };
   }, [user?.userId, retry]);
 
+  const balanceRequest = useRef(0);
   function updateTrip(trip) {
     setTrips(list => list.some(item => item.id === trip.id) ? list.map(item => item.id === trip.id ? trip : item) : [trip,...list]);
+    const requestId = ++balanceRequest.current;
+    const userId = user?.userId;
+    api.getBalance().then(value => {
+      if (requestId === balanceRequest.current && api.getSession()?.userId === userId) setBalance(value);
+    }).catch(e => {
+      if (requestId === balanceRequest.current && api.getSession()?.userId === userId) setError(e.message);
+    });
   }
   function login(profile) {
+    balanceRequest.current++;
     setTrips([]); setBalance(null); setError(''); setLoading(true);
     setUser(profile); setRetry(value => value + 1);
   }
-  function logout() {api.logout(); setTrips([]); setBalance(null); setUser(null); navigate('/login',{replace:true});}
+  function logout() {balanceRequest.current++; api.logout(); setTrips([]); setBalance(null); setUser(null); navigate('/login',{replace:true});}
   function protect(content) {
     if (!user) return <Navigate to="/login" replace/>;
     return <Layout user={user} onLogout={logout}>{error ? <main className="container loading">{error}<Button onClick={() => setRetry(value => value + 1)}>Повторить</Button></main> : loading || !balance ? <main className="container loading">Загрузка…</main> : content}</Layout>;

@@ -13,13 +13,14 @@ function saveSession(token, user) {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token, user }));
 }
 
-async function request(path, { method = 'GET', body, anonymous = false, token = readSession()?.token } = {}) {
+async function request(path, { method = 'GET', body, anonymous = false, token = readSession()?.token, idempotencyKey } = {}) {
   const headers = { Accept: 'application/json' };
   if (!anonymous) {
     if (!token) throw new Error('Войдите в аккаунт');
     headers.Authorization = `Bearer ${token}`;
   }
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   let response;
   try {
     response = await fetch(`/api${path}`, {
@@ -41,6 +42,7 @@ async function request(path, { method = 'GET', body, anonymous = false, token = 
     const error = new Error(response.status === 401 ? 'Сессия истекла. Войдите снова.' :
       data?.message || data?.title || `Ошибка сервера (${response.status})`);
     error.status = response.status;
+    error.code = data?.code;
     error.retryAfter = Number(response.headers.get('Retry-After')) || 0;
     throw error;
   }
@@ -78,6 +80,7 @@ async function loadTrip(info, token) {
     status: statuses[info.status], cover: 'sea', category: 'sea',
     photo: typeof info.coverUrl === 'string' && info.coverUrl.startsWith('https://') ? info.coverUrl : '',
     members: members.filter(member => member.status === 'Accepted').map(member => member.displayName),
+    acceptedMembers: members.filter(member => member.status === 'Accepted'),
     invitations: members.filter(member => member.status === 'Pending').map(member => ({
       id: String(member.memberId), phone: member.displayName, status: 'Ожидает подтверждения',
     })),
@@ -88,7 +91,10 @@ async function loadTrip(info, token) {
     })),
     debts: balanceData.optimizedTransfers.map(debt => ({
       id: `${debt.fromMemberId}-${debt.toMemberId}`, from: debt.fromMemberName, to: debt.toMemberName,
+      fromMemberId: debt.fromMemberId, toMemberId: debt.toMemberId,
       fromUserId: userId(debt.fromMemberId), toUserId: userId(debt.toMemberId),
+      canConfirm: userId(debt.fromMemberId) === readSession()?.user.userId ||
+        (userId(debt.fromMemberId) == null && members.some(member => member.userId === readSession()?.user.userId && member.role === 'Owner' && member.status === 'Accepted')),
       amount: debt.amount, paid: false, title: 'Итоговый долг',
     })),
     details: activityData.activities.map(activity => ({
@@ -107,6 +113,23 @@ async function loadTrip(info, token) {
 async function unavailable() {
   throw new Error('Эта операция пока не подключена к API. Данные не изменены.');
 }
+
+function settlementStorageKey(id) {
+  const user = readSession()?.user;
+  if (!user) throw new Error('Войдите в аккаунт');
+  return `ttravel-settlement-v1:${user.userId}:${tripPath(id)}`;
+}
+
+function pendingSettlement(id) {
+  const raw = sessionStorage.getItem(settlementStorageKey(id));
+  return raw ? JSON.parse(raw) : null;
+}
+
+function newIdempotencyKey() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+const settling = new Set();
 
 export const api = {
   getSession() { return readSession()?.user || null; },
@@ -155,8 +178,55 @@ export const api = {
     return api.getTrip(id);
   },
   removeInvitation: unavailable,
-  addExpense: unavailable,
-  confirmDebt: unavailable,
+  async addExpense(id, data) {
+    if (data.receipt) throw new Error('Загрузка чека пока не подключена. Уберите фото чека.');
+    const body = {
+      paidByMemberId: data.payer, title: data.title, category: data.category, totalAmount: data.amount,
+      ...(data.split === 'equal'
+        ? { splitMode: 'Equal', memberIds: data.shares.map(share => share.memberId) }
+        : { splitMode: 'Custom', splits: data.shares.map(share => ({ memberId: share.memberId, shareAmount: share.amount })) }),
+    };
+    return request(`${tripPath(id)}/expenses`, { method: 'POST', body });
+  },
+  getPendingSettlement: pendingSettlement,
+  async confirmDebt(id, debt) {
+    const storageKey = settlementStorageKey(id);
+    if (settling.has(storageKey)) throw new Error('Запрос уже выполняется');
+    settling.add(storageKey);
+    try {
+      const token = readSession()?.token;
+      const path = tripPath(id);
+      let pending = pendingSettlement(id);
+      if (pending) {
+        if (pending.body.fromMemberId !== debt.fromMemberId || pending.body.toMemberId !== debt.toMemberId || pending.body.amount !== debt.amount) {
+          throw new Error('Сначала повторите незавершённое погашение.');
+        }
+      } else {
+        const balance = await request(`${path}/balances`, { token });
+        const current = balance.optimizedTransfers.find(item => item.fromMemberId === debt.fromMemberId && item.toMemberId === debt.toMemberId);
+        if (!current || current.amount !== debt.amount) {
+          return { trip: await api.getTrip(id), message: 'Баланс изменился. Проверьте новую сумму перед подтверждением.' };
+        }
+        if (!Number.isSafeInteger(Math.round(current.amount * 100)) || current.amount <= 0) throw new Error('Некорректная сумма погашения');
+        pending = { key: newIdempotencyKey(), body: { fromMemberId: current.fromMemberId, toMemberId: current.toMemberId, amount: current.amount } };
+        sessionStorage.setItem(storageKey, JSON.stringify(pending));
+      }
+      try {
+        await request(`${path}/balances/settle`, { method: 'POST', body: pending.body, idempotencyKey: pending.key, token });
+      } catch (error) {
+        if ([400, 403, 404, 409].includes(error.status)) {
+          sessionStorage.removeItem(storageKey);
+          if (error.status === 409) return { trip: await api.getTrip(id), message: error.message };
+        }
+        throw error;
+      }
+      const trip = await api.getTrip(id);
+      sessionStorage.removeItem(storageKey);
+      return { trip, message: '' };
+    } finally {
+      settling.delete(storageKey);
+    }
+  },
   importDetails: unavailable,
   recognizeReceipt: unavailable,
 };

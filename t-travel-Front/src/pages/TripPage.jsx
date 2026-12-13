@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/api.js';
 import { categories } from '../api/demoData.js';
@@ -22,12 +22,23 @@ function Expenses({ trip, onAdd }) {
 
 function Debts({ trip, onUpdate }) {
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const retry = api.getPendingSettlement(trip.id);
   const pending = trip.debts.filter(debt => !debt.paid);
-  async function confirm(id) {
-    try { setError(''); onUpdate(await api.confirmDebt(trip.id, id)); }
-    catch(e) { setError(e.message); }
+  async function confirm(debt) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await api.confirmDebt(trip.id, debt);
+      onUpdate(result.trip);
+      setError(result.message);
+    } catch(e) { setError(e.message); }
+    finally { inFlight.current = false; setBusy(false); }
   }
-  return <section><div className="trip-section-heading"><div><h2>Кто кому должен</h2><p className="small">{countLabel(pending.length,['активный возврат','активных возврата','активных возвратов'])}</p></div><div className="debt-total"><h2>{money(pending.reduce((sum,debt)=>sum+debt.amount,0))}</h2><p className="small">Осталось вернуть</p></div></div><div className="debts-list">{trip.debts.map(debt => <article className="debt-row" key={debt.id}><div className="debt-person"><Avatar name={debt.from} size={40} photo/><h3>{debt.from}</h3><Icon name="arrow"/><Avatar name={debt.to} size={40} photo/><h3>{debt.to}</h3></div><span className="debt-description">{debt.title}</span><strong>{money(debt.amount)}</strong><Button className="small-button" disabled={debt.paid} onClick={() => confirm(debt.id)}>{debt.paid ? 'Возврат подтвержден' : 'Подтвердить возврат'}</Button></article>)}{!trip.debts.length && <p className="empty">Долгов пока нет.</p>}</div>{error && <p className="form-error">{error}</p>}</section>;
+  return <section><div className="trip-section-heading"><div><h2>Кто кому должен</h2><p className="small">{countLabel(pending.length,['активный возврат','активных возврата','активных возвратов'])}</p></div><div className="debt-total"><h2>{money(pending.reduce((sum,debt)=>sum+debt.amount,0))}</h2><p className="small">Осталось вернуть</p></div></div><div className="debts-list">{trip.debts.map(debt => <article className="debt-row" key={debt.id}><div className="debt-person"><Avatar name={debt.from} size={40} photo/><h3>{debt.from}</h3><Icon name="arrow"/><Avatar name={debt.to} size={40} photo/><h3>{debt.to}</h3></div><span className="debt-description">{debt.title}</span><strong>{money(debt.amount)}</strong><Button className="small-button" disabled={debt.paid || !debt.canConfirm || busy || !!retry} onClick={() => confirm(debt)}>{debt.paid ? 'Возврат подтвержден' : !debt.canConfirm ? 'Подтверждает должник' : 'Подтвердить возврат'}</Button></article>)}{!trip.debts.length && <p className="empty">Долгов пока нет.</p>}</div>{retry && <div><p className="small">Есть незавершённое погашение на {money(retry.body.amount)}. Повтор будет отправлен с тем же ключом.</p><Button disabled={busy} onClick={() => confirm(retry.body)}>Повторить погашение</Button></div>}{error && <p className="form-error">{error}</p>}</section>;
 }
 
 function Details({ trip, onUpdate }) {

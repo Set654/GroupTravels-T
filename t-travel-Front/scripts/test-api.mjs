@@ -16,7 +16,7 @@ const responses = {
   '/api/trips': [info],
   '/api/trips/42': info,
   '/api/trips/42/members': { members: [
-    { memberId: 11, userId: 7, displayName: 'Пользователь', status: 'Accepted' },
+    { memberId: 11, userId: 7, displayName: 'Пользователь', role: 'Owner', status: 'Accepted' },
     { memberId: 12, userId: 8, displayName: 'Друг', status: 'Accepted' },
     { memberId: 13, userId: 9, displayName: 'Приглашённый', status: 'Pending' },
   ] },
@@ -33,6 +33,14 @@ let emptyTrips = false;
 let html = false;
 let offline = false;
 const calls = [];
+const settlementCalls = [];
+const expenseCalls = [];
+let settleMode = 'success';
+let expenseMode = 'success';
+const confirmed = new Map();
+const balancePath = '/api/trips/42/balances';
+const originalTransfer = { ...responses[balancePath].optimizedTransfers[0] };
+
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 globalThis.fetch = async (path, options) => {
   calls.push([path, options]);
@@ -66,6 +74,30 @@ globalThis.fetch = async (path, options) => {
     assert.deepEqual(JSON.parse(options.body), { virtualName: 'Друг' });
     return json({ memberId: 12, virtualName: 'Друг', status: 'Accepted' }, 201);
   }
+  if (path === '/api/trips/42/expenses' && options.method === 'POST') {
+    expenseCalls.push(JSON.parse(options.body));
+    if (expenseMode === 'invalid') return json({ title: 'Некорректные доли' }, 400);
+    return json({ expenseId: 2 }, 201);
+  }
+  if (path === '/api/trips/42/balances/settle') {
+    assert.equal(options.method, 'POST');
+    const body = JSON.parse(options.body);
+    const key = options.headers['Idempotency-Key'];
+    assert.match(key, /^[a-f0-9]{32}$/);
+    settlementCalls.push({ key, body });
+    if (confirmed.has(key)) {
+      assert.deepEqual(body, confirmed.get(key));
+      return json({ status: 'Confirmed' });
+    }
+    if (settleMode === 'conflict') return json({ title: 'Долг изменился', code: 'SETTLEMENT_CONFLICT' }, 409);
+    if (settleMode === 'forbidden') return json({ title: 'Нет прав' }, 403);
+    if (settleMode === 'offline') throw new Error('offline before commit');
+    assert.ok(responses[balancePath].optimizedTransfers.some(item => item.fromMemberId === body.fromMemberId && item.toMemberId === body.toMemberId && item.amount === body.amount));
+    confirmed.set(key, body);
+    responses[balancePath].optimizedTransfers = [];
+    if (settleMode === 'lost') throw new Error('response lost after commit');
+    return json({ status: 'Confirmed' });
+  }
   if (path === '/api/trips' && emptyTrips) return json([]);
   assert.ok(path in responses, `Unexpected request ${path}`);
   return json(responses[path]);
@@ -96,9 +128,71 @@ assert.deepEqual(await api.getTrip('42'), trip);
 assert.deepEqual(await api.createTrip({ name: 'Казань', start: '2026-12-20', end: '2026-12-25' }), trip);
 assert.deepEqual(await api.invite('42', profile.phone), trip);
 assert.deepEqual(await api.addMember('42', 'Друг'), trip);
-const count = calls.length;
-await assert.rejects(api.addExpense('42', {}), /не подключена/);
-assert.equal(calls.length, count);
+assert.deepEqual(trip.acceptedMembers.map(member => member.memberId), [11, 12]);
+assert.equal(trip.debts[0].fromMemberId, 12);
+assert.equal(trip.debts[0].toMemberId, 11);
+assert.equal(trip.debts[0].canConfirm, false);
+const expense = { title: 'Обед', category: 'food', amount: 10.01, payer: 11, shares: [{ memberId: 11, amount: 5.01 }, { memberId: 12, amount: 5 }], split: 'equal' };
+assert.deepEqual(await api.addExpense('42', expense), { expenseId: 2 });
+assert.deepEqual(expenseCalls[0], { paidByMemberId: 11, title: 'Обед', category: 'food', totalAmount: 10.01, splitMode: 'Equal', memberIds: [11, 12] });
+await api.addExpense('42', { ...expense, split: 'manual' });
+assert.deepEqual(expenseCalls[1], { paidByMemberId: 11, title: 'Обед', category: 'food', totalAmount: 10.01, splitMode: 'Custom', splits: [{ memberId: 11, shareAmount: 5.01 }, { memberId: 12, shareAmount: 5 }] });
+expenseMode = 'invalid';
+await assert.rejects(api.addExpense('42', expense), error => error.status === 400);
+expenseMode = 'success';
+await assert.rejects(api.addExpense('42', { ...expense, receipt: 'data:image/png;base64,test' }), /чека/);
+assert.equal(expenseCalls.length, 3);
+
+// A virtual debtor may be confirmed by the owner. Same names must not merge members.
+responses['/api/trips/42/members'].members[1].userId = null;
+responses['/api/trips/42/members'].members[1].displayName = profile.name;
+const updated = await api.getTrip('42');
+assert.equal(updated.acceptedMembers.length, 2);
+assert.equal(updated.debts[0].canConfirm, true);
+const debt = updated.debts[0];
+responses[balancePath].optimizedTransfers = [{ ...originalTransfer, amount: 500.01 }];
+const stale = await api.confirmDebt('42', debt);
+assert.match(stale.message, /Баланс изменился/);
+assert.equal(stale.trip.debts[0].amount, 500.01);
+assert.equal(settlementCalls.length, 0);
+const current = stale.trip.debts[0];
+settleMode = 'lost';
+await assert.rejects(api.confirmDebt('42', current), /Не удалось связаться/);
+const first = settlementCalls[0];
+assert.deepEqual(first.body, { fromMemberId: 12, toMemberId: 11, amount: 500.01 });
+assert.deepEqual(api.getPendingSettlement('42'), first);
+assert.equal((await api.getTrip('42')).debts.length, 0);
+await assert.rejects(api.confirmDebt('42', { ...current, amount: 500 }), /незавершённое/);
+assert.equal(settlementCalls.length, 1);
+// Simulate a reload: new module instance reads the pending request from sessionStorage.
+const { api: reloaded } = await import('../src/api/api.js?reload');
+assert.deepEqual(reloaded.getPendingSettlement('42'), first);
+const replay = await reloaded.confirmDebt('42', first.body);
+assert.equal(replay.trip.debts.length, 0);
+assert.deepEqual(settlementCalls[1], first);
+assert.equal(reloaded.getPendingSettlement('42'), null);
+assert.equal(confirmed.size, 1);
+responses[balancePath].optimizedTransfers = [{ ...originalTransfer, amount: 500.01 }];
+settleMode = 'conflict';
+const conflict = await api.confirmDebt('42', current);
+assert.match(conflict.message, /Долг изменился/);
+assert.notEqual(settlementCalls[2].key, first.key);
+assert.equal(api.getPendingSettlement('42'), null);
+settleMode = 'forbidden';
+await assert.rejects(api.confirmDebt('42', current), error => error.status === 403);
+assert.equal(api.getPendingSettlement('42'), null);
+settleMode = 'offline';
+await assert.rejects(api.confirmDebt('42', current), /Не удалось связаться/);
+const retry = api.getPendingSettlement('42');
+settleMode = 'success';
+const [completed, duplicate] = await Promise.allSettled([api.confirmDebt('42', current), api.confirmDebt('42', current)]);
+assert.equal(completed.status, 'fulfilled');
+assert.equal(duplicate.status, 'rejected');
+assert.match(duplicate.reason.message, /уже выполняется/);
+assert.deepEqual(settlementCalls.at(-1), retry);
+assert.equal(completed.value.trip.debts.length, 0);
+assert.equal(api.getPendingSettlement('42'), null);
+assert.equal(confirmed.size, 2);
 emptyTrips = true;
 assert.deepEqual(await api.getTrips(), []);
 emptyTrips = false;
