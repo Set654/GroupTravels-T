@@ -227,3 +227,20 @@ The API requires registered `IActivityRepository` and `ISettlementRepository` im
 - POST /api/trips/{tripId}/balances/settle — confirm a full recommended transfer with one `Idempotency-Key` header (1–128 printable ASCII characters without spaces or commas). Reuse the key for an identical retry. Only the debtor or Owner for a virtual debtor may confirm. The repository checks the current transfer and replays atomically.
 
 All three endpoints require JWT and accepted trip membership. External activity import is not implemented by these endpoints.
+
+## Places search and preview
+
+Uses the IPlacesClient and ActivityAttributions implementation already merged into main.
+Configure PythonPlaces:BaseUrl, PythonPlaces:ApiKey (internal key, not the Geoapify key), and PythonPlaces:TimeoutSeconds (35 by default). Keep secrets outside Git; use a protected connection for non-local traffic.
+
+All endpoints require JWT and accepted trip membership:
+- GET /api/trips/{tripId}/places/categories
+- GET /api/trips/{tripId}/places/cities?query=...&countryCode=...
+- GET /api/trips/{tripId}/places/search?city=...&countryCode=...&cityId=...&category=sights&limit=20&sort=distance
+- POST /api/trips/{tripId}/places/import with {"sourceUrl":"https://en.wikipedia.org/wiki/Eiffel_Tower"}
+
+Success returns the Places DTO (including attributions where provided). A 409 CITY_SELECTION_REQUIRED is ProblemDetails with top-level candidates; repeat the search with the selected sourceId as cityId, keeping the original city and countryCode. Import only previews a Wikipedia place, without saving it. This preview-only flow is a proposed change to SRS, to be agreed with the analyst. No new migration is needed for these endpoints.
+
+Do not enable saving external place cards in the frontend until attribution persistence and source usage requirements have been agreed and implemented. Existing manual activity creation remains unchanged.
+
+After preview, send `POST /api/trips/{tripId}/activities` with `type: "Sight"`, `title`, `location`, `description`, `sourceUrl`, UTC `scheduledAt` (or null), and the unchanged `attributions` array. Use editable title/location for missing or long values. GET activities returns persisted attributions. Apply migration `20261213104206_AddActivityAttributions` before starting the API.
