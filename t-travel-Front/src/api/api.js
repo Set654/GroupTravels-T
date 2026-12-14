@@ -43,6 +43,7 @@ async function request(path, { method = 'GET', body, anonymous = false, token = 
       data?.message || data?.title || `Ошибка сервера (${response.status})`);
     error.status = response.status;
     error.code = data?.code;
+    error.candidates = Array.isArray(data?.candidates) ? data.candidates : [];
     error.retryAfter = Number(response.headers.get('Retry-After')) || 0;
     throw error;
   }
@@ -62,6 +63,40 @@ const dateLabel = value => value ? new Date(value).toLocaleString('ru-RU', {
 function tripPath(id) {
   if (!/^\d+$/.test(String(id))) throw new Error('Некорректный номер поездки');
   return `/trips/${id}`;
+}
+
+function activityDetails(activity) {
+  return {
+    id: String(activity.activityId), title: activity.title,
+    category: activity.type === 'Sight' ? 'leisure' : categoryOf(activity.type),
+    date: activity.scheduledAt ? new Date(activity.scheduledAt).toLocaleDateString('ru-RU') : 'Без даты',
+    time: activity.scheduledAt ? new Date(activity.scheduledAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '',
+    description: [activity.description, activity.location].filter(Boolean).join(' · '),
+    sourceUrl: activity.sourceUrl ?? null,
+    attributions: activity.attributions ?? [],
+  };
+}
+
+function placeQuery(values) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+  }
+  return params.toString();
+}
+
+export function sightPayload(preview, fields) {
+  const title = fields.title.trim();
+  const location = fields.location.trim();
+  const description = fields.description.trim();
+  const date = fields.scheduledAt ? new Date(fields.scheduledAt) : null;
+  if (!title || title.length > 100 || !location || location.length > 255 || description.length > 500 || (date && !Number.isFinite(date.getTime()))) {
+    throw new Error('Проверьте название, адрес, описание и дату.');
+  }
+  if (!Array.isArray(preview.attributions)) throw new Error('Сервис мест не вернул источники.');
+  return { type: 'Sight', title, location, description: description || null,
+    sourceUrl: preview.place.sourceUrl ?? null, scheduledAt: date ? date.toISOString() : null,
+    attributions: preview.attributions };
 }
 
 async function loadTrip(info, token) {
@@ -97,12 +132,7 @@ async function loadTrip(info, token) {
         (userId(debt.fromMemberId) == null && members.some(member => member.userId === readSession()?.user.userId && member.role === 'Owner' && member.status === 'Accepted')),
       amount: debt.amount, paid: false, title: 'Итоговый долг',
     })),
-    details: activityData.activities.map(activity => ({
-      id: String(activity.activityId), title: activity.title, category: categoryOf(activity.type),
-      date: activity.scheduledAt ? new Date(activity.scheduledAt).toLocaleDateString('ru-RU') : 'Без даты',
-      time: activity.scheduledAt ? new Date(activity.scheduledAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '',
-      description: [activity.description, activity.location].filter(Boolean).join(' · '),
-    })),
+    details: activityData.activities.map(activityDetails),
     history: logData.logs.map(log => ({
       id: String(log.logId), title: log.actionMessage, date: dateLabel(log.timestamp),
       change: log.amount == null ? '' : `${log.amount} ₽`, type: log.actionType,
@@ -248,6 +278,25 @@ export const api = {
       settling.delete(storageKey);
     }
   },
-  importDetails: unavailable,
+  async getActivities(id) {
+    const result = await request(`${tripPath(id)}/activities`);
+    return result.activities.map(activityDetails);
+  },
+  async getPlaceCategories(id) {
+    const result = await request(`${tripPath(id)}/places/categories`);
+    return result.categories;
+  },
+  async findPlaceCities(id, query, countryCode) {
+    return request(`${tripPath(id)}/places/cities?${placeQuery({ query, countryCode })}`);
+  },
+  async searchPlaces(id, { city, countryCode, cityId, category, limit, sort }) {
+    return request(`${tripPath(id)}/places/search?${placeQuery({ city, countryCode, cityId, category, limit, sort })}`);
+  },
+  async previewPlace(id, sourceUrl) {
+    return request(`${tripPath(id)}/places/import`, { method: 'POST', body: { sourceUrl } });
+  },
+  async createSight(id, body) {
+    return request(`${tripPath(id)}/activities`, { method: 'POST', body });
+  },
   recognizeReceipt: unavailable,
 };

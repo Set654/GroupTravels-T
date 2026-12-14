@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/api.js';
 import { categories } from '../api/demoData.js';
 import { Avatar, Badge, Button, Icon, Modal, Tabs, countLabel, dateRange, money, total } from '../components/ui.jsx';
+import PlacesDialog, { PlaceSources } from './PlacesDialog.jsx';
 import './TripPage.css';
 
 const tabs = [{id:'expenses',label:'Расходы'},{id:'debts',label:'Долги'},{id:'details',label:'Детали'},{id:'history',label:'История'}];
@@ -43,12 +44,31 @@ function Debts({ trip, onUpdate }) {
 
 function Details({ trip, onUpdate }) {
   const [selected, setSelected] = useState(null);
+  const [dialog, setDialog] = useState('');
+  const [details, setDetails] = useState(trip.details);
   const [message, setMessage] = useState('');
-  async function importDetails() {
-    try { onUpdate(await api.importDetails(trip.id)); setMessage(''); }
-    catch (e) { setMessage(e.message); }
+  const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    setLoading(true);
+    setMessage('');
+    let active = true;
+    api.getActivities(trip.id).then(items => { if (active) setDetails(items); })
+      .catch(e => { if (active) setMessage(e.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; mounted.current = false; };
+  }, [trip.id, retry]);
+  async function refreshPlan() {
+    const updated = await api.getTrip(trip.id);
+    if (!mounted.current) return;
+    setDetails(updated.details);
+    setDialog('');
+    setMessage('');
+    onUpdate(updated);
   }
-  return <section><div className="trip-section-heading"><div><h2>План поездки</h2><p className="small">{countLabel(trip.details.length,['деталь','детали','деталей'])}</p></div><Button onClick={importDetails}>Автоимпорт</Button></div>{message && <p className="small muted">{message}</p>}<div className="timeline">{trip.details.map((item,index) => <div key={item.id}>{(index === 0 || trip.details[index-1].date !== item.date) && <h4 className="timeline-date">{item.date}</h4>}<article className="timeline-row"><span className="timeline-time">{item.time}</span><div className="timeline-icon expense-icon" style={{backgroundColor:(categories.find(c=>c.id === (item.category || 'transport')) || categories[0]).color}}><Icon name={item.category || 'transport'}/></div><div className="timeline-card"><div><h3>{item.title}</h3><p className="timeline-description">{item.description}</p></div>{item.document && <button type="button" className="receipt-button" onClick={() => setSelected(item)}><Icon name="receipt" />{item.document}</button>}</div></article></div>)}{!trip.details.length && <p className="empty">Пока нет событий.</p>}</div>{selected && <Modal onClose={() => setSelected(null)}><h1>{selected.document}</h1><p>{selected.title}</p><p className="empty">Файл будет доступен после подключения бэкенда.</p><div className="modal-actions"><Button variant="secondary" onClick={() => setSelected(null)}>Закрыть</Button></div></Modal>}</section>;
+  return <section><div className="trip-section-heading"><div><h2>План поездки</h2><p className="small">{countLabel(details.length,['деталь','детали','деталей'])}</p></div><div className="places-actions"><Button variant="secondary" disabled={loading} onClick={() => setDialog('search')}>Найти места</Button><Button disabled={loading} onClick={() => setDialog('import')}>Автоимпорт</Button></div></div>{loading && <p className="small muted">Загрузка плана…</p>}{message && <div><p className="form-error">{message}</p><Button variant="secondary" onClick={() => setRetry(value => value + 1)}>Обновить план</Button></div>}<div className="timeline">{details.map((item,index) => <div key={item.id}>{(index === 0 || details[index-1].date !== item.date) && <h4 className="timeline-date">{item.date}</h4>}<article className="timeline-row"><span className="timeline-time">{item.time}</span><div className="timeline-icon expense-icon" style={{backgroundColor:(categories.find(c=>c.id === (item.category || 'transport')) || categories[0]).color}}><Icon name={item.category || 'transport'}/></div><div className="timeline-card"><div><h3>{item.title}</h3><p className="timeline-description">{item.description}</p><PlaceSources attributions={item.attributions} sourceUrl={item.sourceUrl}/></div>{item.document && <button type="button" className="receipt-button" onClick={() => setSelected(item)}><Icon name="receipt" />{item.document}</button>}</div></article></div>)}{!details.length && !loading && !message && <p className="empty">Пока нет событий.</p>}</div>{selected && <Modal onClose={() => setSelected(null)}><h1>{selected.document}</h1><p>{selected.title}</p><p className="empty">Файл будет доступен после подключения бэкенда.</p><div className="modal-actions"><Button variant="secondary" onClick={() => setSelected(null)}>Закрыть</Button></div></Modal>}{dialog && <PlacesDialog tripId={trip.id} mode={dialog} onClose={() => {setDialog(''); setRetry(value => value + 1);}} onSaved={refreshPlan}/>}</section>;
 }
 
 function History({ trip }) {
@@ -61,5 +81,5 @@ export default function TripPage({ trip, onUpdate }) {
   const requested = params.get('tab');
   const tab = tabs.some(item => item.id === requested) ? requested : 'expenses';
   const route = `/trips/${trip.id}`;
-  return <div className="trip-scroll"><main className="container trip-page"><TripInfo trip={trip} onInvite={() => navigate(`${route}/invite`)} /><Tabs className="trip-tabs" items={tabs} value={tab} onChange={value => setParams({tab:value})}/><div className="trip-content">{tab === 'expenses' && <Expenses trip={trip} onAdd={() => navigate(`${route}/expenses/new`)} />}{tab === 'debts' && <Debts trip={trip} onUpdate={onUpdate} />}{tab === 'details' && <><Details trip={trip} onUpdate={onUpdate} /><Button className="assistant-button" aria-label="ИИ-ассистент (заглушка)">ИИ-асистент</Button></>}{tab === 'history' && <History trip={trip} />}</div></main></div>;
+  return <div className="trip-scroll"><main className="container trip-page"><TripInfo trip={trip} onInvite={() => navigate(`${route}/invite`)} /><Tabs className="trip-tabs" items={tabs} value={tab} onChange={value => setParams({tab:value})}/><div className="trip-content">{tab === 'expenses' && <Expenses trip={trip} onAdd={() => navigate(`${route}/expenses/new`)} />}{tab === 'debts' && <Debts trip={trip} onUpdate={onUpdate} />}{tab === 'details' && <><Details key={trip.id} trip={trip} onUpdate={onUpdate} /><Button className="assistant-button" aria-label="ИИ-ассистент (заглушка)">ИИ-асистент</Button></>}{tab === 'history' && <History trip={trip} />}</div></main></div>;
 }

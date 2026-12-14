@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { api } from '../src/api/api.js';
+import { api, sightPayload } from '../src/api/api.js';
 
 const storage = new Map();
 globalThis.sessionStorage = {
@@ -38,6 +38,13 @@ let emptyTrips = false;
 let html = false;
 let offline = false;
 const calls = [];
+const placeCity = { sourceId: 'city.42', name: 'Казань', displayName: 'Казань, Татарстан, Россия', countryCode: 'ru' };
+const place = { source: 'geoapify', sourceId: 'place.1', name: 'Кремль', address: null, description: 'Музей', sourceUrl: null };
+const importedPlace = { ...place, source: 'wikipedia', sourceUrl: 'https://ru.wikipedia.org/wiki/Казань' };
+const attributions = [{ name: 'Geoapify', url: 'https://www.geoapify.com/' }, { name: 'OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' }];
+const importAttributions = [{ name: 'Wikipedia', url: 'https://ru.wikipedia.org/' }];
+const activityCalls = [];
+let placesUnavailable = false;
 const settlementCalls = [];
 const expenseCalls = [];
 let settleMode = 'success';
@@ -94,6 +101,38 @@ globalThis.fetch = async (path, options) => {
     assert.equal(options.method, 'POST');
     assert.deepEqual(JSON.parse(options.body), { virtualName: 'Друг' });
     return json({ memberId: 12, virtualName: 'Друг', status: 'Accepted' }, 201);
+  }
+  if (path.startsWith('/api/trips/42/places/')) {
+    if (placesUnavailable) return json({ code: 'PLACE_SERVICE_UNAVAILABLE', title: 'Сервис мест временно недоступен.' }, 503);
+    const url = new URL(path, 'https://test.local');
+    const params = url.searchParams;
+    if (url.pathname.endsWith('/categories')) return json({ categories: [{ code: 'sights', name: 'Достопримечательности' }] });
+    if (url.pathname.endsWith('/cities')) {
+      assert.equal(params.get('query'), 'Казань');
+      assert.equal(params.has('countryCode'), false);
+      return json({ source: 'geoapify', cities: [placeCity], attributions });
+    }
+    if (url.pathname.endsWith('/search')) {
+      assert.equal(options.method, 'GET');
+      assert.equal(params.get('city'), 'Казань');
+      assert.equal(params.get('category'), 'sights');
+      assert.equal(params.has('countryCode'), false);
+      if (!params.has('cityId')) return json({ code: 'CITY_SELECTION_REQUIRED', candidates: [placeCity] }, 409);
+      assert.equal(params.get('cityId'), placeCity.sourceId);
+      return json({ source: 'geoapify', city: placeCity, places: [place], attributions });
+    }
+    if (url.pathname.endsWith('/import')) {
+      assert.equal(options.method, 'POST');
+      assert.deepEqual(JSON.parse(options.body), { sourceUrl: importedPlace.sourceUrl });
+      return json({ place: importedPlace, attributions: importAttributions });
+    }
+  }
+  if (path === '/api/trips/42/activities' && options.method === 'POST') {
+    const body = JSON.parse(options.body);
+    activityCalls.push(body);
+    const activityId = activityCalls.length;
+    responses[path].activities.push({ activityId, tripId: 42, ...body });
+    return json({ activityId, tripId: 42, type: 'Sight' }, 201);
   }
   if (path === '/api/trips/42/expenses' && options.method === 'POST') {
     expenseCalls.push(JSON.parse(options.body));
@@ -239,6 +278,48 @@ assert.deepEqual(settlementCalls.at(-1), retry);
 assert.equal(completed.value.trip.debts.length, 0);
 assert.equal(api.getPendingSettlement('42'), null);
 assert.equal(confirmed.size, 2);
+assert.deepEqual(await api.getPlaceCategories(42), [{ code: 'sights', name: 'Достопримечательности' }]);
+assert.deepEqual((await api.findPlaceCities(42, 'Казань')).cities, [placeCity]);
+const query = { city: 'Казань', category: 'sights' };
+let candidates;
+await assert.rejects(api.searchPlaces(42, query), e => {
+  candidates = e.candidates;
+  return e.status === 409 && e.code === 'CITY_SELECTION_REQUIRED';
+});
+assert.deepEqual(candidates, [placeCity]);
+const found = await api.searchPlaces(42, { ...query, cityId: candidates[0].sourceId });
+assert.deepEqual(found.places, [place]);
+assert.deepEqual(found.attributions, attributions);
+const imported = await api.previewPlace(42, importedPlace.sourceUrl);
+assert.deepEqual(imported, { place: importedPlace, attributions: importAttributions });
+assert.equal(activityCalls.length, 0);
+assert.deepEqual(await api.getActivities(42), []);
+const preview = { place: found.places[0], attributions: found.attributions };
+const fields = { title: 'Кремль', location: '', description: 'Музей', scheduledAt: '' };
+assert.throws(() => sightPayload(preview, fields), /Проверьте/);
+assert.throws(() => sightPayload(preview, { ...fields, location: 'Адрес', title: 'x'.repeat(101) }), /Проверьте/);
+assert.throws(() => sightPayload({ place }, { ...fields, location: 'Адрес' }), /источники/);
+const body = sightPayload(preview, { ...fields, location: 'Казань, Кремль' });
+assert.equal(body.attributions, found.attributions);
+assert.deepEqual(body, { type: 'Sight', title: 'Кремль', location: 'Казань, Кремль', description: 'Музей', sourceUrl: null, scheduledAt: null, attributions });
+assert.deepEqual(await api.createSight(42, body), { activityId: 1, tripId: 42, type: 'Sight' });
+assert.deepEqual(activityCalls[0], body);
+const importBody = sightPayload(imported, { ...fields, location: 'Казань', scheduledAt: '2026-12-20T12:30' });
+assert.equal(importBody.scheduledAt, new Date('2026-12-20T12:30').toISOString());
+assert.equal(importBody.sourceUrl, importedPlace.sourceUrl);
+assert.deepEqual(importBody.attributions, importAttributions);
+await api.createSight(42, importBody);
+const reopened = await api.getTrip(42);
+assert.deepEqual(reopened.details, await api.getActivities(42));
+assert.deepEqual(reopened.details[0].attributions, attributions);
+assert.equal(reopened.details[0].sourceUrl, null);
+assert.equal(reopened.details[0].date, 'Без даты');
+assert.deepEqual(reopened.details[1].attributions, importAttributions);
+assert.equal(reopened.details[1].sourceUrl, importedPlace.sourceUrl);
+placesUnavailable = true;
+await assert.rejects(api.searchPlaces(42, query), e => e.status === 503 && e.code === 'PLACE_SERVICE_UNAVAILABLE');
+placesUnavailable = false;
+assert.equal(activityCalls.length, 2);
 emptyTrips = true;
 assert.deepEqual(await api.getTrips(), []);
 emptyTrips = false;
