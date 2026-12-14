@@ -14,10 +14,16 @@ public enum InviteStatus
     Created,
     UserNotFound,
     AlreadyInvited,
-    Forbidden
+    Forbidden,
+    TripNotFound
 }
 
 public sealed record InviteResult(InviteStatus Status, int? MemberId = null);
+
+public enum AddVirtualStatus { Created, TripNotFound, Forbidden }
+public sealed record AddVirtualResult(AddVirtualStatus Status, MemberInfo? Member = null);
+
+public enum RespondInvitationStatus { Success, NotFound, Forbidden, Conflict }
 
 public interface ITripRepository
 {
@@ -42,5 +48,5 @@ public interface ITripRepository
 
     Task<IReadOnlyList<InvitationInfo>> GetInvitationsAsync(int userId, CancellationToken ct);
 
-    Task<bool> RespondToInviteAsync(int userId, int tripId, int memberId, string status, CancellationToken ct);
+    Task<RespondInvitationStatus> RespondToInviteAsync(int userId, int tripId, int memberId, string status, CancellationToken ct);
 }

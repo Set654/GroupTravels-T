@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using TripService.Domain.Entities;
+using TripService.Application.Trips;
 using TripService.Infrastructure.Persistence;
 using TripService.Infrastructure.Repositories;
 using Xunit;
@@ -505,5 +506,54 @@ public class TripRepositoryTests
         Assert.Equal("Алексей", savedMember.VirtualName);
         Assert.Equal("Member", savedMember.Role);
         Assert.Equal("Accepted", savedMember.Status);
+    }
+    [Theory]
+    [InlineData("Accepted", "InvitationAccepted")]
+    [InlineData("Declined", "InvitationDeclined")]
+    public async Task RespondToInviteAsync_ClassifiesFailuresAndWritesOneLog(string status, string action)
+    {
+        var configuration = new ConfigurationBuilder().AddUserSecrets<TripRepositoryTests>().Build();
+        var connectionString = configuration.GetConnectionString("TestConnection")
+            ?? throw new InvalidOperationException("Не настроено тестовое подключение TestConnection.");
+        if (new NpgsqlConnectionStringBuilder(connectionString).Database != "GroupTravels_Test")
+            throw new InvalidOperationException("Тесты разрешены только для GroupTravels_Test.");
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options;
+        await using var context = new AppDbContext(options);
+        var repository = new TripRepository(context);
+        var owner = new User { Name = "Owner", Phone = $"+7999{Random.Shared.Next(1000000, 9999999)}" };
+        var invitee = new User { Name = "Invitee", Phone = $"+7988{Random.Shared.Next(1000000, 9999999)}" };
+        context.Users.AddRange(owner, invitee);
+        await context.SaveChangesAsync();
+        int tripId = 0;
+        try
+        {
+            tripId = await repository.CreateAsync(owner.Id, "Invitation test", new DateOnly(2026, 12, 10),
+                new DateOnly(2026, 12, 15), null, CancellationToken.None);
+            var invite = await repository.InviteAsync(owner.Id, tripId, null, invitee.Phone, CancellationToken.None);
+            Assert.Equal(InviteStatus.Created, invite.Status);
+            Assert.NotNull(invite.MemberId);
+            int memberId = invite.MemberId!.Value;
+            Assert.Equal(RespondInvitationStatus.NotFound, await repository.RespondToInviteAsync(
+                invitee.Id, tripId, int.MaxValue, status, CancellationToken.None));
+            Assert.Equal(RespondInvitationStatus.Forbidden, await repository.RespondToInviteAsync(
+                owner.Id, tripId, memberId, status, CancellationToken.None));
+            Assert.Equal(RespondInvitationStatus.Success, await repository.RespondToInviteAsync(
+                invitee.Id, tripId, memberId, status, CancellationToken.None));
+            Assert.Equal(RespondInvitationStatus.Conflict, await repository.RespondToInviteAsync(
+                invitee.Id, tripId, memberId, status, CancellationToken.None));
+            Assert.Equal(status, await context.TripMembers.AsNoTracking().Where(m => m.Id == memberId)
+                .Select(m => m.Status).SingleAsync());
+            Assert.Equal(1, await context.Logs.CountAsync(l => l.TripId == tripId && l.ActionType == action));
+        }
+        finally
+        {
+            if (tripId != 0)
+            {
+                await context.Logs.Where(l => l.TripId == tripId).ExecuteDeleteAsync();
+                await context.TripMembers.Where(m => m.TripId == tripId).ExecuteDeleteAsync();
+                await context.Trips.Where(t => t.Id == tripId).ExecuteDeleteAsync();
+            }
+            await context.Users.Where(u => u.Id == owner.Id || u.Id == invitee.Id).ExecuteDeleteAsync();
+        }
     }
 }

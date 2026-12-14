@@ -44,6 +44,6 @@ public sealed class PlacesServiceTests
         public Task<MemberInfo> AddVirtualAsync(int userId, int tripId, string virtualName, CancellationToken ct) => throw new NotSupportedException();
         public Task<InviteResult> InviteAsync(int userId, int tripId, string? email, string? phone, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<InvitationInfo>> GetInvitationsAsync(int userId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> RespondToInviteAsync(int userId, int tripId, int memberId, string status, CancellationToken ct) => throw new NotSupportedException();
+        public Task<RespondInvitationStatus> RespondToInviteAsync(int userId, int tripId, int memberId, string status, CancellationToken ct) => throw new NotSupportedException();
     }
 }

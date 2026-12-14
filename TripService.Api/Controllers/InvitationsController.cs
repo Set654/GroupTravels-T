@@ -51,20 +51,24 @@ public sealed class InvitationsController : ControllerBase
                         });
 
                 case InviteStatus.UserNotFound:
-                    return NotFound(new
-                    {
-                        message = "Пользователь не зарегистрирован."
-                    });
+                    return Problem(statusCode: 404,
+                        title: "Пользователь не зарегистрирован.",
+                        extensions: new Dictionary<string, object?> { ["code"] = "INVITEE_NOT_FOUND" });
 
                 case InviteStatus.AlreadyInvited:
-                    return Conflict(new
-                    {
-                        message = "Пользователь уже состоит " +
-                                  "в поездке или был приглашён."
-                    });
+                    return Problem(statusCode: 409,
+                        title: "Пользователь уже состоит в поездке или был приглашён.",
+                        extensions: new Dictionary<string, object?> { ["code"] = "INVITATION_CONFLICT" });
+
+                case InviteStatus.TripNotFound:
+                    return Problem(statusCode: 404,
+                        title: "Поездка не найдена или недоступна.",
+                        extensions: new Dictionary<string, object?> { ["code"] = "TRIP_NOT_FOUND" });
 
                 case InviteStatus.Forbidden:
-                    return Forbid();
+                    return Problem(statusCode: 403,
+                        title: "Недостаточно прав для этого действия.",
+                        extensions: new Dictionary<string, object?> { ["code"] = "FORBIDDEN" });
 
                 default:
                     return StatusCode(
@@ -75,7 +79,8 @@ public sealed class InvitationsController : ControllerBase
         {
             return Problem(
                 statusCode: StatusCodes.Status400BadRequest,
-                title: ex.Message);
+                title: ex.Message,
+                extensions: new Dictionary<string, object?> { ["code"] = "INVALID_INVITATION_DATA" });
         }
     }
 
@@ -109,7 +114,7 @@ public sealed class InvitationsController : ControllerBase
 
         try
         {
-            var success =
+            var result =
                 await _memberService.RespondToInviteAsync(
                     userId,
                     tripId,
@@ -117,12 +122,24 @@ public sealed class InvitationsController : ControllerBase
                     request.Decision,
                     ct);
 
-            if (!success)
+            switch (result)
             {
-                return NotFound(new
-                {
-                    message = "Активное приглашение не найдено."
-                });
+                case RespondInvitationStatus.NotFound:
+                    return Problem(statusCode: 404,
+                        title: "Приглашение не найдено.",
+                        extensions: new Dictionary<string, object?> { ["code"] = "INVITATION_NOT_FOUND" });
+                case RespondInvitationStatus.Forbidden:
+                    return Problem(statusCode: 403,
+                        title: "Это приглашение предназначено другому пользователю.",
+                        extensions: new Dictionary<string, object?> { ["code"] = "INVITATION_FORBIDDEN" });
+                case RespondInvitationStatus.Conflict:
+                    return Problem(statusCode: 409,
+                        title: "Приглашение уже обработано.",
+                        extensions: new Dictionary<string, object?> { ["code"] = "INVITATION_CONFLICT" });
+                case RespondInvitationStatus.Success:
+                    break;
+                default:
+                    throw new InvalidOperationException("Unknown invitation response status.");
             }
 
             return Ok(new
@@ -137,7 +154,8 @@ public sealed class InvitationsController : ControllerBase
         {
             return Problem(
                 statusCode: StatusCodes.Status400BadRequest,
-                title: ex.Message);
+                title: ex.Message,
+                extensions: new Dictionary<string, object?> { ["code"] = "INVALID_INVITATION_DATA" });
         }
     }
 }

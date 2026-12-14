@@ -106,7 +106,9 @@ public sealed class TripsController : ControllerBase
 
         if (trip is null)
         {
-            return NotFound();
+            return Problem(statusCode: 404,
+                title: "Поездка не найдена или недоступна.",
+                extensions: new Dictionary<string, object?> { ["code"] = "TRIP_NOT_FOUND" });
         }
 
         return Ok(trip);

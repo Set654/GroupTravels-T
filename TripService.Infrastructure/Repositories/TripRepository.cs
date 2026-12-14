@@ -307,7 +307,7 @@ public class TripRepository : ITripRepository
         return await query.ToListAsync(ct);
     }
 
-    public async Task<bool> RespondToInviteAsync(
+    public async Task<RespondInvitationStatus> RespondToInviteAsync(
     int userId,
     int tripId,
     int memberId,
@@ -322,6 +322,7 @@ public class TripRepository : ITripRepository
                 m.Id == memberId &&
                 m.TripId == tripId &&
                 m.UserId == userId &&
+                m.Role == "Member" &&
                 m.Status == "Pending")
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(
@@ -331,7 +332,18 @@ public class TripRepository : ITripRepository
 
         if (affectedRows == 0)
         {
-            return false;
+            // Classify only after the conditional update, which remains atomic.
+            var invitation = await _context.TripMembers.AsNoTracking()
+                .Where(m => m.Id == memberId && m.TripId == tripId &&
+                    m.UserId != null && m.Role == "Member")
+                .Select(m => new { m.UserId, m.Status })
+                .SingleOrDefaultAsync(ct);
+
+            if (invitation is null)
+                return RespondInvitationStatus.NotFound;
+            if (invitation.UserId != userId)
+                return RespondInvitationStatus.Forbidden;
+            return RespondInvitationStatus.Conflict;
         }
 
         var log = new Log
@@ -356,6 +368,6 @@ public class TripRepository : ITripRepository
 
         await transaction.CommitAsync(ct);
 
-        return true;
+        return RespondInvitationStatus.Success;
     }
 };
