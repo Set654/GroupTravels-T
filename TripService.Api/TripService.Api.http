@@ -223,3 +223,26 @@ Idempotency-Key: {{settlementKey}}
 Content-Type: application/json
 
 {"fromMemberId":2,"toMemberId":1,"amount":1500.00}
+
+### Places categories — 200
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/places/categories
+Authorization: Bearer {{token}}
+
+### Find cities — 200
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/places/cities?query=Minsk&countryCode=by
+Authorization: Bearer {{token}}
+
+### Search — 200 or 409 with candidates
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/places/search?city=Minsk&countryCode=by&category=sights&limit=10&sort=distance
+Authorization: Bearer {{token}}
+
+### Search with a selected city — replace cityId with candidate sourceId
+GET {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/places/search?city=Minsk&countryCode=by&cityId={{cityId}}&category=sights&limit=10&sort=distance
+Authorization: Bearer {{token}}
+
+### Import Wikipedia preview — 200, no activity is created
+POST {{TripService.Api_HostAddress}}/api/trips/{{tripId}}/places/import
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"sourceUrl":"https://en.wikipedia.org/wiki/Eiffel_Tower"}

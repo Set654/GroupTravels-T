@@ -4,6 +4,7 @@ using TripService.Infrastructure;
 using TripService.Application.Logs;
 using TripService.Application.Expenses;
 using TripService.Application.Flights;
+using TripService.Application.Places;
 using TripService.Application.Activities;
 using TripService.Application.Auth;
 using TripService.Application.Auth.Interfaces;
@@ -21,6 +22,8 @@ builder.Services.AddScoped<CreateTripService>();
 builder.Services.AddScoped<TripMemberService>();
 builder.Services.AddScoped<TripLogService>();
 builder.Services.AddScoped<FlightSearchService>();
+builder.Services.AddScoped<PlacesService>(sp => new PlacesService(
+    sp.GetRequiredService<ITripRepository>(), () => sp.GetRequiredService<IPlacesClient>()));
 builder.Services.AddScoped<ExpenseService>();
 builder.Services.AddScoped<BalanceService>();
 builder.Services.AddScoped<ActivityService>();
