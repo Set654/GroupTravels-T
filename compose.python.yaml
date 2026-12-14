@@ -1,0 +1,44 @@
+services:
+  flights:
+    build:
+      context: ../GroupTravels-T-Python-Flights
+      dockerfile_inline: |
+        FROM python:3.12-slim
+        ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+        WORKDIR /service
+        COPY requirements.txt .
+        RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home --uid 10001 flights
+        COPY api.py .
+        COPY app/ app/
+        COPY data/ data/
+        USER flights
+        EXPOSE 8000
+        CMD ["python", "-m", "uvicorn", "api:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]
+    environment:
+      TRAVELPAYOUTS_TOKEN: "${TRAVELPAYOUTS_TOKEN:?Set TRAVELPAYOUTS_TOKEN in .env}"
+      INTERNAL_API_KEY: "${PYTHON_FLIGHTS_INTERNAL_API_KEY:?Set PYTHON_FLIGHTS_INTERNAL_API_KEY in .env}"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      retries: 5
+
+  places:
+    build:
+      context: ../GroupTravels-T-Python-Places
+    environment:
+      GEOAPIFY_API_KEY: "${GEOAPIFY_API_KEY:?Set GEOAPIFY_API_KEY in .env}"
+      INTERNAL_API_KEY: "${PYTHON_PLACES_INTERNAL_API_KEY:?Set PYTHON_PLACES_INTERNAL_API_KEY in .env}"
+
+  api:
+    depends_on:
+      flights:
+        condition: service_healthy
+      places:
+        condition: service_healthy
+    environment:
+      PythonFlightSearch__BaseUrl: http://flights:8000/
+      PythonFlightSearch__ApiKey: "${PYTHON_FLIGHTS_INTERNAL_API_KEY:?Set PYTHON_FLIGHTS_INTERNAL_API_KEY in .env}"
+      PythonPlaces__BaseUrl: http://places:8001/
+      PythonPlaces__ApiKey: "${PYTHON_PLACES_INTERNAL_API_KEY:?Set PYTHON_PLACES_INTERNAL_API_KEY in .env}"

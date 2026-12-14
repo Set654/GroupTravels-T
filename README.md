@@ -63,6 +63,126 @@ dotnet run --project TripService.Api --launch-profile https
 OpenAPI-спецификация в режиме Development:
  `https://localhost:7247/openapi/v1.json`
  
+## Локальный запуск API и PostgreSQL в Docker
+
+Из корня репозитория подготовьте `.env`. Команды PowerShell заполняют недостающие ключи и сохраняют существующие значения.
+
+```powershell
+$composeEnvPath = Join-Path (Get-Location) '.env'
+$composeEnv = if (Test-Path -LiteralPath $composeEnvPath) {
+    [IO.File]::ReadAllText($composeEnvPath)
+} else {
+    Get-Content -Raw -LiteralPath .env.example
+}
+$composeKeys = @(
+    'POSTGRES_PASSWORD', 'JWT_SIGNING_KEY_BASE64', 'OTP_HMAC_KEY_BASE64',
+    'PYTHON_FLIGHTS_INTERNAL_API_KEY', 'PYTHON_PLACES_INTERNAL_API_KEY'
+)
+$composeRandom = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    foreach ($composeKey in $composeKeys) {
+        $composeLine = [regex]::Match($composeEnv, "(?m)^${composeKey}=([^\r\n]*)")
+        if ($composeLine.Success -and -not [string]::IsNullOrWhiteSpace($composeLine.Groups[1].Value)) {
+            continue
+        }
+        $composeBytes = New-Object byte[] 32
+        $composeRandom.GetBytes($composeBytes)
+        $composeAssignment = "$composeKey=$([Convert]::ToBase64String($composeBytes))"
+        if ($composeLine.Success) {
+            $composeEnv = $composeEnv.Remove($composeLine.Index, $composeLine.Length)
+            $composeEnv = $composeEnv.Insert($composeLine.Index, $composeAssignment)
+        } else {
+            $composeEnv = $composeEnv.TrimEnd() + [Environment]::NewLine + $composeAssignment + [Environment]::NewLine
+        }
+    }
+    [IO.File]::WriteAllText($composeEnvPath, $composeEnv)
+} finally {
+    $composeRandom.Dispose()
+}
+```
+
+Для запуска нужен Docker с командой `docker compose`.
+
+```powershell
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps -a
+Invoke-RestMethod http://127.0.0.1:8080/api/health/live
+```
+
+Сначала `db` поднимает PostgreSQL 18, затем одноразовый сервис `migrate` выполняет идемпотентный SQL из миграций EF Core. API стартует после успешного завершения `migrate`. При ошибке миграции причину можно посмотреть через `docker compose logs migrate`.
+
+API доступен на `http://127.0.0.1:8080`, а OpenAPI — по `/openapi/v1.json`. Порт можно изменить через `TTRAVEL_API_PORT` в `.env`. PostgreSQL доступен контейнерам внутри сети Compose и хранит данные в томе `postgres-data`. Команда `docker compose down` останавливает сервисы и сохраняет том. Пароль базы применяется при первом создании тома.
+
+Базовый Compose поднимает API и базу для локальной разработки. Локальный `.env` содержит секреты и исключён из Git и контекста сборки.
+
+### SMSPILOT
+
+В локальном `.env` задайте `SMSPILOT_API_KEY` из личного кабинета. По умолчанию используется общее имя `INFORM`, его можно изменить через `SMSPILOT_SENDER`. Сообщение использует общий шаблон «Код подтверждения». Если настроены ключи обоих шлюзов, API выбирает SMSPILOT.
+
+Первый прогон выполняйте с `SMSPILOT_TEST_MODE=true`. Пересоздайте API и вызовите `POST /api/auth/phone/send-code`. Ответ `200` с `{"status":"Sent"}` подтверждает приём запроса эмулятором SMSPILOT. Для проверки получения кода на телефоне после согласования цены и номера установите `SMSPILOT_TEST_MODE=false` и пересоздайте API.
+
+Без Compose настройте `SmsPilot:ApiKey`, `SmsPilot:Sender` и `SmsPilot:TestMode` через User Secrets или переменные окружения. Тестовый режим включён по умолчанию. [Документация API SMSPILOT](https://smspilot.ru/apikey.php?tab=api1).
+
+### SMS.RU
+
+В локальном `.env` задайте `SMS_RU_API_ID` из кабинета SMS.RU. Даже в тестовом режиме SMS.RU требует одобренное буквенное имя отправителя. Укажите его в `SMS_RU_SENDER` или настройте в кабинете отправителем по умолчанию. Если в кабинете ещё нет одобренного имени, SMS.RU возвращает код `221`, а .NET API отвечает `503 SMS_SERVICE_UNAVAILABLE`. Оставьте `SMS_RU_TEST_MODE=true` для первого прогона и пересоздайте API.
+
+```powershell
+docker compose -f compose.yaml -f compose.web.yaml up --build -d --no-deps api
+```
+
+Отправьте запрос к `POST /api/auth/phone/send-code` с номером участника тестирования. Если SMS.RU примет запрос, .NET API вернёт `200` и `{"status":"Sent"}`. В этом режиме провайдер имитирует отправку без SMS и списаний. Проверку получения кода и входа проводите после согласования имени и бюджета. Для неё задайте `SMS_RU_TEST_MODE=false`, пересоздайте API и используйте номер участника с его согласия.
+
+При запуске .NET без Compose используются параметры `SmsRu:ApiId`, `SmsRu:Sender` и `SmsRu:TestMode` через User Secrets или переменные окружения. Тестовый режим включён по умолчанию. Документация провайдера доступна в [справке SMS.RU](https://sms.ru/docs/api/api_group_sms/send).
+
+### Запуск с авиапоиском и Places
+
+Дополнение `compose.python.yaml` подключает два FastAPI-сервиса к тому же API. Исходники Python остаются в отдельных рабочих копиях на проверенных коммитах. Если соседних каталогов ещё нет, создайте их из корня репозитория.
+
+```powershell
+git fetch origin
+git worktree add --detach ../GroupTravels-T-Python-Flights 6f6ba0914f4f621bf5f36a3c15d322af905a978c
+git worktree add --detach ../GroupTravels-T-Python-Places 8de7090ea08c172ad2a066508c9a51034fb5c8b9
+```
+
+Выполните генерацию ключей выше и заполните `TRAVELPAYOUTS_TOKEN` и `GEOAPIFY_API_KEY` в `.env` репозитория C#. `PYTHON_FLIGHTS_INTERNAL_API_KEY` и `PYTHON_PLACES_INTERNAL_API_KEY` используются для межсервисных запросов. Каждый из них генерируется отдельно от токенов провайдеров.
+
+```powershell
+docker compose -f compose.yaml -f compose.python.yaml config --quiet
+docker compose -f compose.yaml -f compose.python.yaml up --build -d
+docker compose -f compose.yaml -f compose.python.yaml ps -a
+Invoke-RestMethod http://127.0.0.1:8080/api/health/live
+```
+
+В этой конфигурации .NET обращается к `http://flights:8000/` и `http://places:8001/` внутри сети Compose. Docker публикует только порт .NET API на loopback. Проверки `/health` показывают, что экземпляры Python отвечают. Работу внешних провайдеров подтверждают отдельные запросы поиска и импорта.
+
+### Запуск с React
+
+Сборка `frontend1` использует .NET API через прокси `/api/`. Поездки, расходы и погашения хранятся в PostgreSQL. Отправка OTP через веб-прокси требует настроенного SMS-провайдера.
+
+Из корня репозитория подготовьте соседнюю рабочую копию фронтенда, если её ещё нет.
+
+```powershell
+git fetch origin
+git worktree add --detach ../GroupTravels-T-Frontend 6427a4719370112dd99719043ed74b0a8c1261de
+```
+
+Если соседняя рабочая копия уже есть, переключите её на проверенный коммит.
+
+```powershell
+git fetch origin
+git -C ../GroupTravels-T-Frontend switch --detach 6427a4719370112dd99719043ed74b0a8c1261de
+```
+
+Запуск с базой и .NET API.
+
+```powershell
+docker compose -f compose.yaml -f compose.web.yaml up --build -d
+```
+
+Интерфейс доступен на `http://127.0.0.1:5173`, проверка прокси — на `/api/health/live`. Порт интерфейса можно задать через `TTRAVEL_WEB_PORT` в `.env`. Для запуска вместе с Python добавьте `-f compose.python.yaml` перед `-f compose.web.yaml` и заполните настройки из предыдущего раздела.
+
 Реализованные API-маршруты
 | Метод | Маршрут | Назначение |
 | GET | /api/health/live | Проверка работы сервера |
@@ -95,7 +215,7 @@ OpenAPI-спецификация в режиме Development:
 - GET /api/user/balance — `{ "owedToMe": 0, "iOwe": 0 }` in RUB (JWT), sums positive and negative per-trip balances separately.
 
 Configure a separate random 32-byte Base64 `Otp:HmacKeyBase64` via User Secrets. Do not reuse the JWT key.
-SMS delivery requires a production implementation of `ISmsSender`. Until then the public send-code endpoint returns 503 by default. For local manual testing only, set `Otp:EnableLocalConsoleDelivery` to `true` in User Secrets and run in Development on loopback; the code is printed in the local console, never returned via HTTP. Do not use this mode on a shared server or behind a proxy. Disable it after local testing. No fixed OTP or real key belongs in Git.
+The API selects SMSPILOT when `SmsPilot:ApiKey` is configured, or SMS.RU when `SmsRu:ApiId` is configured. Without a provider key, the public send-code endpoint returns 503 by default. For local manual testing only, set `Otp:EnableLocalConsoleDelivery` to `true` in User Secrets and run in Development on loopback; the code is printed in the local console, never returned via HTTP. Do not use this mode on a shared server or behind a proxy. Disable it after local testing. No fixed OTP or real key belongs in Git.
 
 
 ## Activities and debt settlement
