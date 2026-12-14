@@ -35,7 +35,9 @@ public sealed class MembersController : ControllerBase
 
         if (members is null)
         {
-            return NotFound();
+            return Problem(statusCode: 404,
+                title: "Поездка не найдена или недоступна.",
+                extensions: new Dictionary<string, object?> { ["code"] = "TRIP_NOT_FOUND" });
         }
 
         return Ok(new { members });
@@ -54,16 +56,22 @@ public sealed class MembersController : ControllerBase
 
         try
         {
-            var member = await _memberService.AddVirtualAsync(
+            var result = await _memberService.AddVirtualAsync(
                 userId,
                 tripId,
                 request.VirtualName,
                 ct);
 
-            if (member is null)
-            {
-                return Forbid();
-            }
+            if (result.Status == AddVirtualStatus.TripNotFound)
+                return Problem(statusCode: 404,
+                    title: "Поездка не найдена или недоступна.",
+                    extensions: new Dictionary<string, object?> { ["code"] = "TRIP_NOT_FOUND" });
+            if (result.Status == AddVirtualStatus.Forbidden)
+                return Problem(statusCode: 403,
+                    title: "Недостаточно прав для этого действия.",
+                    extensions: new Dictionary<string, object?> { ["code"] = "FORBIDDEN" });
+
+            var member = result.Member ?? throw new InvalidOperationException("Missing virtual member.");
 
             return StatusCode(
                 StatusCodes.Status201Created,
@@ -79,7 +87,8 @@ public sealed class MembersController : ControllerBase
         {
             return Problem(
                 statusCode: StatusCodes.Status400BadRequest,
-                title: ex.Message);
+                title: ex.Message,
+                extensions: new Dictionary<string, object?> { ["code"] = "INVALID_MEMBER_DATA" });
         }
     }
 }

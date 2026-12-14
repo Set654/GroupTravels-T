@@ -31,7 +31,7 @@ public sealed class TripMemberService
             ct);
     }
 
-    public async Task<MemberInfo?> AddVirtualAsync(
+    public async Task<AddVirtualResult> AddVirtualAsync(
         int userId,
         int tripId,
         string? virtualName,
@@ -42,10 +42,10 @@ public sealed class TripMemberService
             tripId,
             ct);
 
-        if (access is null || access.Role != "Owner")
-        {
-            return null;
-        }
+        if (access is null)
+            return new AddVirtualResult(AddVirtualStatus.TripNotFound);
+        if (access.Role != "Owner")
+            return new AddVirtualResult(AddVirtualStatus.Forbidden);
 
         if (string.IsNullOrWhiteSpace(virtualName))
         {
@@ -61,11 +61,12 @@ public sealed class TripMemberService
                 "Имя не должно превышать 100 символов.");
         }
 
-        return await _tripRepository.AddVirtualAsync(
+        var member = await _tripRepository.AddVirtualAsync(
             userId,
             tripId,
             virtualName,
             ct);
+        return new AddVirtualResult(AddVirtualStatus.Created, member);
     }
 
     public async Task<InviteResult> InviteAsync(
@@ -80,7 +81,12 @@ public sealed class TripMemberService
             tripId,
             ct);
 
-        if (access is null || access.Role != "Owner")
+        if (access is null)
+        {
+            return new InviteResult(InviteStatus.TripNotFound);
+        }
+
+        if (access.Role != "Owner")
         {
             return new InviteResult(InviteStatus.Forbidden);
         }
@@ -126,7 +132,7 @@ public sealed class TripMemberService
             ct);
     }
 
-    public Task<bool> RespondToInviteAsync(
+    public Task<RespondInvitationStatus> RespondToInviteAsync(
         int userId,
         int tripId,
         int memberId,
