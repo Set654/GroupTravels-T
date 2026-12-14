@@ -78,3 +78,21 @@ strong { font-weight: 600; }
 .app-layout:has(.trip-scroll) { height: 100vh; min-height: 0; }
 .app-layout:has(.trip-scroll) .header, .app-layout:has(.trip-scroll) .footer { flex-shrink: 0; }
 .trip-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+
+.profile-menu { display: grid; gap: 8px; min-width: 230px; }
+.profile-menu .button { white-space: nowrap; }
+.header-error { position: absolute; top: 100%; right: 0; width: 265px; padding: 12px; background: var(--surface); border-radius: 12px; box-shadow: var(--card-shadow); }
+.account-fields, .account-invitations { display: grid; gap: 16px; margin-top: 20px; }
+.account-invitation { background: var(--surface); border-radius: 12px; padding: 16px; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.account-invitation-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+:root[data-theme="dark"] { color-scheme: dark; color: #eee; background: #17191c; --text: #eee; --muted: #b4b8bf; --surface: #30343a; --border: #535963; --green: #8bd65b; --orange: #ffad70; --blue: #8dbbff; --dark-card: #23262b; }
+:root[data-theme="dark"] :is(.header,.profile-menu,.modal,.trip-card,.balance-values > div,.expense-card,.debt-row,.timeline-card,.split-row,.tabs,.tabs button,.button.secondary,.calendar-panel) { background: var(--dark-card); }
+:root[data-theme="dark"] .button.primary, :root[data-theme="dark"] .status-badge { color: #333; }
+:root[data-theme="dark"] .button.secondary:hover:not(:disabled), :root[data-theme="dark"] .tabs button:hover:not(.selected) { background: var(--surface); }
+:root[data-theme="dark"] .theme-switch { justify-content: flex-start; background: var(--border); }
+:root[data-theme="dark"] :is(.calendar-trigger,.calendar-trigger.has-value) { background: var(--surface); color: var(--text); }
+:root[data-theme="dark"] :is(.calendar-day,.calendar-weekday):not(.weekend):not(:disabled) { color: var(--text); }
+:root[data-theme="dark"] .calendar-day:is(.selected,.between,:hover,:active):not(:disabled):not(.weekend) { color: #333; }
+:root[data-theme="dark"] .calendar-day:disabled { color: var(--muted); opacity: .5; }
+:root[data-theme="dark"] .form-error { color: #ffad90; }
+:root[data-theme="dark"] :is(.card-meta,.card-expenses,.trip-meta,.calendar-month,.calendar-trigger,.receipt-button,.receipt-upload,.clear,.debt-person) > .icon { filter: brightness(0) invert(1); }

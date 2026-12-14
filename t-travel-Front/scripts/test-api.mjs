@@ -9,10 +9,15 @@ globalThis.sessionStorage = {
 };
 globalThis.window = new EventTarget();
 globalThis.localStorage = new Proxy({}, { get() { throw new Error('Demo storage must not be used'); } });
-const profile = { userId: 7, name: 'Пользователь', phone: '+79991234567' };
+const profile = { userId: 7, name: 'Пользователь', phone: '+79991234567', email: null, tbankPaymentUrl: null, isDarkTheme: false };
+const invitation = { memberId: 14, tripId: 42, tripName: 'Казань', organizerName: 'Друг', startDate: '2026-12-20', endDate: '2026-12-25' };
+const invitationCalls = [];
+const profileCalls = [];
+let profileConflict = false;
 const info = { tripId: 42, tripName: 'Казань', startDate: '2026-12-20', endDate: '2026-12-25', coverUrl: null, status: 'Upcoming' };
 const responses = {
   '/api/user/profile': profile,
+  '/api/trips/invitations': { invitations: [invitation, { ...invitation, memberId: 15 }] },
   '/api/trips': [info],
   '/api/trips/42': info,
   '/api/trips/42/members': { members: [
@@ -60,6 +65,22 @@ globalThis.fetch = async (path, options) => {
   assert.equal(options.headers.Authorization, 'Bearer test-token');
   if (unauthorized) return json({}, 401);
   if (html) return new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } });
+  if (path === '/api/user/profile' && options.method === 'PUT') {
+    const body = JSON.parse(options.body);
+    profileCalls.push(body);
+    if (profileConflict) return json({ title: 'Этот email уже используется.', code: 'EMAIL_ALREADY_USED' }, 409);
+    responses[path] = { ...responses[path], ...body };
+    return json(responses[path]);
+  }
+  if (path === '/api/trips/42/invite/respond') {
+    assert.equal(options.method, 'PUT');
+    const body = JSON.parse(options.body);
+    invitationCalls.push(body);
+    const pending = responses['/api/trips/invitations'];
+    if (!pending.invitations.some(item => item.memberId === body.memberId)) return json({ message: 'Активное приглашение не найдено.' }, 404);
+    pending.invitations = pending.invitations.filter(item => item.memberId !== body.memberId);
+    return json({ memberId: body.memberId, status: body.decision === 'Accept' ? 'Accepted' : 'Declined' });
+  }
   if (path === '/api/trips' && options.method === 'POST') {
     assert.deepEqual(JSON.parse(options.body), { tripName: 'Казань', startDate: '2026-12-20', endDate: '2026-12-25', coverUrl: null });
     return json({ tripId: 42 }, 201);
@@ -115,6 +136,31 @@ invalidCode = false;
 assert.deepEqual(await api.verifyCode(profile.phone, '654321'), { user: profile, isNewUser: true });
 assert.deepEqual(api.getSession(), profile);
 assert.deepEqual(await api.getProfile(), profile);
+const paymentUrl = 'https://www.tbank.ru/rm/test';
+const editedProfile = await api.updateProfile({ email: 'student@example.com', tbankPaymentUrl: paymentUrl, name: 'ignored' });
+assert.deepEqual(profileCalls.at(-1), { email: 'student@example.com', tbankPaymentUrl: paymentUrl });
+assert.deepEqual(api.getSession(), editedProfile);
+assert.equal(editedProfile.name, profile.name);
+const darkProfile = await api.updateProfile({ isDarkTheme: true });
+assert.deepEqual(profileCalls.at(-1), { isDarkTheme: true });
+assert.equal(darkProfile.email, editedProfile.email);
+assert.equal(darkProfile.tbankPaymentUrl, paymentUrl);
+assert.equal((await api.getProfile()).isDarkTheme, true);
+profileConflict = true;
+await assert.rejects(api.updateProfile({ email: 'taken@example.com' }), error => error.status === 409 && error.code === 'EMAIL_ALREADY_USED');
+assert.deepEqual(api.getSession(), darkProfile);
+profileConflict = false;
+assert.deepEqual(await api.updateProfile({ email: null, tbankPaymentUrl: null, isDarkTheme: false }), profile);
+assert.deepEqual(profileCalls.at(-1), { email: null, tbankPaymentUrl: null, isDarkTheme: false });
+assert.equal((await api.getInvitations()).length, 2);
+assert.deepEqual(await api.respondInvitation(42, 14, 'Accept'), { memberId: 14, status: 'Accepted' });
+assert.deepEqual(await api.respondInvitation(42, 15, 'Decline'), { memberId: 15, status: 'Declined' });
+assert.deepEqual(invitationCalls, [{ memberId: 14, decision: 'Accept' }, { memberId: 15, decision: 'Decline' }]);
+assert.deepEqual(await api.getInvitations(), []);
+await assert.rejects(api.respondInvitation(42, 14, 'Accept'), error => error.status === 404);
+const beforeInvalid = calls.length;
+await assert.rejects(api.respondInvitation(42, 14, 'Other'), /Некорректный/);
+assert.equal(calls.length, beforeInvalid);
 const [trip] = await api.getTrips();
 assert.equal(trip.id, '42');
 assert.equal(trip.status, 'future');

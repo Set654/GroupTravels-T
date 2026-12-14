@@ -151,6 +151,27 @@ export const api = {
     if (readSession()?.token === token) saveSession(token, user);
     return user;
   },
+  async updateProfile(changes) {
+    const token = readSession()?.token;
+    const body = {};
+    for (const field of ['email', 'tbankPaymentUrl', 'isDarkTheme']) {
+      if (changes[field] !== undefined) body[field] = changes[field];
+    }
+    const user = await request('/user/profile', { method: 'PUT', body, token });
+    if (!user?.userId || typeof user.name !== 'string') throw new Error('Некорректный профиль пользователя');
+    if (readSession()?.token === token) saveSession(token, user);
+    return user;
+  },
+  async getInvitations() {
+    const result = await request('/trips/invitations');
+    return result.invitations;
+  },
+  async respondInvitation(tripId, memberId, decision) {
+    if (!Number.isSafeInteger(memberId) || memberId <= 0 || !['Accept', 'Decline'].includes(decision)) {
+      throw new Error('Некорректный ответ на приглашение');
+    }
+    return request(`${tripPath(tripId)}/invite/respond`, { method: 'PUT', body: { memberId, decision } });
+  },
   logout() { sessionStorage.removeItem(SESSION_KEY); },
   async getTrips() {
     const token = readSession()?.token;

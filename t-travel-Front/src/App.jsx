@@ -8,9 +8,31 @@ import TripPage from './pages/TripPage.jsx';
 import CreateTripPage from './pages/CreateTripPage.jsx';
 import InvitePage from './pages/InvitePage.jsx';
 import AddExpensePage from './pages/AddExpensePage.jsx';
+import { ProfileDialog, InvitationsDialog } from './pages/AccountDialogs.jsx';
 
-function Layout({ user, onLogout, children }) {
-  return <div className="app-layout"><Header user={user} onLogout={onLogout}/>{children}<Footer/></div>;
+function Layout({ user, onLogout, onProfileUpdate, onInvitationsChanged, loading, children }) {
+  const [dialog, setDialog] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const saving = useRef(false);
+  async function saveProfile(changes) {
+    if (saving.current) throw new Error('Запрос уже выполняется');
+    saving.current = true;
+    setBusy(true);
+    try {
+      const updated = await api.updateProfile(changes);
+      if (api.getSession()?.userId === user.userId) onProfileUpdate(updated);
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+  async function toggleTheme() {
+    setError('');
+    try { await saveProfile({ isDarkTheme: !user.isDarkTheme }); }
+    catch (e) { setError(e.message); }
+  }
+  return <div className="app-layout"><Header user={user} onLogout={onLogout} onProfile={() => {setError(''); setDialog('profile');}} onInvitations={() => {setError(''); setDialog('invitations');}} onTheme={toggleTheme} busy={busy || loading} error={error}/>{children}<Footer/>{dialog === 'profile' && <ProfileDialog user={user} onSave={saveProfile} onClose={() => setDialog('')}/>}{dialog === 'invitations' && <InvitationsDialog onChanged={onInvitationsChanged} onClose={() => setDialog('')}/>}</div>;
 }
 
 function TripRoute({ trips, user, onUpdate, mode }) {
@@ -30,6 +52,10 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  useEffect(() => {
+    document.documentElement.dataset.theme = user?.isDarkTheme ? 'dark' : 'light';
+    return () => { delete document.documentElement.dataset.theme; };
+  }, [user?.isDarkTheme]);
   useEffect(() => {
     const unauthorized = () => { setUser(null); setTrips([]); setBalance(null); navigate('/login', { replace: true }); };
     window.addEventListener('ttravel:unauthorized', unauthorized);
@@ -63,7 +89,7 @@ export default function App() {
   function logout() {balanceRequest.current++; api.logout(); setTrips([]); setBalance(null); setUser(null); navigate('/login',{replace:true});}
   function protect(content) {
     if (!user) return <Navigate to="/login" replace/>;
-    return <Layout user={user} onLogout={logout}>{error ? <main className="container loading">{error}<Button onClick={() => setRetry(value => value + 1)}>Повторить</Button></main> : loading || !balance ? <main className="container loading">Загрузка…</main> : content}</Layout>;
+    return <Layout key={user.userId} user={user} onLogout={logout} onProfileUpdate={setUser} onInvitationsChanged={() => {balanceRequest.current++; setRetry(value => value + 1);}} loading={loading}>{error ? <main className="container loading">{error}<Button onClick={() => setRetry(value => value + 1)}>Повторить</Button></main> : loading || !balance ? <main className="container loading">Загрузка…</main> : content}</Layout>;
   }
   return <Routes>
     <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} replace/>}/>
