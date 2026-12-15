@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { api, sightPayload } from '../src/api/api.js';
+import { api, sightPayload, receiptSuggestions } from '../src/api/api.js';
 
 const storage = new Map();
 globalThis.sessionStorage = {
@@ -47,6 +47,9 @@ const activityCalls = [];
 let placesUnavailable = false;
 const settlementCalls = [];
 const expenseCalls = [];
+const ocrCalls = [];
+let ocrMode = 'success';
+let ocrResponse = { suggestedAmount: 3450, suggestedTitle: 'Ресторан', suggestedCategory: 'Food' };
 let settleMode = 'success';
 let expenseMode = 'success';
 const confirmed = new Map();
@@ -133,6 +136,21 @@ globalThis.fetch = async (path, options) => {
     const activityId = activityCalls.length;
     responses[path].activities.push({ activityId, tripId: 42, ...body });
     return json({ activityId, tripId: 42, type: 'Sight' }, 201);
+  }
+  if (path === '/api/expenses/recognize?tripId=42') {
+    assert.equal(options.method, 'POST');
+    assert.equal(options.headers['Content-Type'], undefined);
+    assert.ok(options.body instanceof FormData);
+    assert.deepEqual([...options.body.keys()], ['file']);
+    const file = options.body.get('file');
+    assert.ok(file instanceof File);
+    ocrCalls.push(file);
+    if (ocrMode === 'error') return json({ code: 'OCR_SERVICE_ERROR' }, 502);
+    if (ocrMode === 'hang') return new Promise((resolve, reject) => {
+      if (options.signal.aborted) reject(options.signal.reason);
+      else options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+    });
+    return json(ocrResponse);
   }
   if (path === '/api/trips/42/expenses' && options.method === 'POST') {
     expenseCalls.push(JSON.parse(options.body));
@@ -227,6 +245,52 @@ await assert.rejects(api.addExpense('42', expense), error => error.status === 40
 expenseMode = 'success';
 await assert.rejects(api.addExpense('42', { ...expense, receipt: 'data:image/png;base64,test' }), /чека/);
 assert.equal(expenseCalls.length, 3);
+
+const receiptFile = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], 'receipt.jpg', { type: 'image/jpeg' });
+const suggestions = await api.recognizeReceipt('42', receiptFile);
+assert.deepEqual(suggestions, { title: 'Ресторан', amount: '3450.00', category: 'food' });
+assert.equal(ocrCalls[0].name, 'receipt.jpg');
+assert.equal(ocrCalls[0].type, 'image/jpeg');
+assert.deepEqual(new Uint8Array(await ocrCalls[0].arrayBuffer()), new Uint8Array(await receiptFile.arrayBuffer()));
+assert.equal(expenseCalls.length, 3);
+ocrResponse = { suggestedAmount: null, suggestedTitle: null, suggestedCategory: 'Transport' };
+assert.deepEqual(await api.recognizeReceipt(42, new File(['png'], 'receipt.png', { type: 'image/png' })), { category: 'transport' });
+assert.deepEqual(receiptSuggestions({ suggestedAmount: null, suggestedTitle: null, suggestedCategory: null }), {});
+for (const category of ['Food', 'Transport', 'House', 'Leisure', 'Other']) {
+  assert.deepEqual(receiptSuggestions({ suggestedCategory: category }), { category: category.toLowerCase() });
+}
+assert.deepEqual(receiptSuggestions({ suggestedAmount: -1, suggestedTitle: '  ', suggestedCategory: 'unknown' }), {});
+assert.equal(receiptSuggestions({ suggestedTitle: 'a'.repeat(80) }).title.length, 70);
+const beforeInvalidOcr = ocrCalls.length;
+await assert.rejects(api.recognizeReceipt('42', new File(['pdf'], 'receipt.pdf', { type: 'application/pdf' })), /JPEG или PNG/);
+await assert.rejects(api.recognizeReceipt('42', new File([], 'empty.png', { type: 'image/png' })), /10 МиБ/);
+await assert.rejects(api.recognizeReceipt('42', new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' })), /10 МиБ/);
+assert.equal(ocrCalls.length, beforeInvalidOcr);
+ocrMode = 'error';
+await assert.rejects(api.recognizeReceipt('42', receiptFile), error => error.status === 502 && error.code === 'OCR_SERVICE_ERROR' && /вручную/.test(error.message));
+ocrMode = 'hang';
+const controller = new AbortController();
+const cancelled = api.recognizeReceipt('42', receiptFile, { signal: controller.signal });
+controller.abort();
+await assert.rejects(cancelled, /отменено/);
+const originalSetTimeout = globalThis.setTimeout;
+try {
+  globalThis.setTimeout = (callback, delay, ...args) => {
+    assert.equal(delay, 75000);
+    return originalSetTimeout(callback, 0, ...args);
+  };
+  await assert.rejects(api.recognizeReceipt('42', receiptFile), /75 секунд/);
+} finally {
+  globalThis.setTimeout = originalSetTimeout;
+}
+assert.equal(expenseCalls.length, 3);
+ocrMode = 'success';
+await api.addExpense('42', { ...expense, title: 'Исправленное название', category: 'leisure', amount: 10.01 });
+assert.equal(expenseCalls.at(-1).title, 'Исправленное название');
+assert.equal(expenseCalls.at(-1).category, 'leisure');
+assert.equal(expenseCalls.at(-1).totalAmount, 10.01);
+assert.equal('file' in expenseCalls.at(-1), false);
+assert.equal('receipt' in expenseCalls.at(-1), false);
 
 // A virtual debtor may be confirmed by the owner. Same names must not merge members.
 responses['/api/trips/42/members'].members[1].userId = null;

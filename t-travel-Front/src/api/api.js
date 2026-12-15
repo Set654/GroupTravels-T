@@ -13,18 +13,19 @@ function saveSession(token, user) {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token, user }));
 }
 
-async function request(path, { method = 'GET', body, anonymous = false, token = readSession()?.token, idempotencyKey } = {}) {
+async function request(path, { method = 'GET', body, anonymous = false, token = readSession()?.token, idempotencyKey, signal } = {}) {
   const headers = { Accept: 'application/json' };
   if (!anonymous) {
     if (!token) throw new Error('Войдите в аккаунт');
     headers.Authorization = `Bearer ${token}`;
   }
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const multipart = body instanceof FormData;
+  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   let response;
   try {
     response = await fetch(`/api${path}`, {
-      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      method, headers, signal, body: multipart || body === undefined ? body : JSON.stringify(body),
       cache: 'no-store', redirect: 'error',
     });
   } catch {
@@ -34,6 +35,7 @@ async function request(path, { method = 'GET', body, anonymous = false, token = 
   if (response.headers.get('content-type')?.includes('json')) {
     try { data = await response.json(); } catch { data = null; }
   }
+  signal?.throwIfAborted();
   if (!response.ok) {
     if (response.status === 401 && !anonymous && token === readSession()?.token) {
       api.logout();
@@ -59,6 +61,20 @@ const categoryOf = value => categories[String(value).toLowerCase()] || 'other';
 const dateLabel = value => value ? new Date(value).toLocaleString('ru-RU', {
   day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
 }) : '';
+
+export function receiptSuggestions(result) {
+  const suggestions = {};
+  if (typeof result?.suggestedTitle === 'string' && result.suggestedTitle.trim()) {
+    suggestions.title = result.suggestedTitle.trim().slice(0, 70);
+  }
+  const amount = result?.suggestedAmount;
+  if (typeof amount === 'number' && Number.isFinite(amount) && amount >= 0.01 && Number.isSafeInteger(Math.round(amount * 100))) {
+    suggestions.amount = amount.toFixed(2);
+  }
+  const category = String(result?.suggestedCategory).toLowerCase();
+  if (Object.hasOwn(categories, category)) suggestions.category = categories[category];
+  return suggestions;
+}
 
 function tripPath(id) {
   if (!/^\d+$/.test(String(id))) throw new Error('Некорректный номер поездки');
@@ -298,5 +314,38 @@ export const api = {
   async createSight(id, body) {
     return request(`${tripPath(id)}/activities`, { method: 'POST', body });
   },
-  recognizeReceipt: unavailable,
+  async recognizeReceipt(id, file, { signal } = {}) {
+    tripPath(id);
+    if (!(file instanceof Blob) || !['image/jpeg', 'image/png'].includes(file.type)) {
+      throw new Error('Выберите изображение JPEG или PNG.');
+    }
+    if (!file.size || file.size > 10 * 1024 * 1024) {
+      throw new Error('Размер изображения должен быть от 1 байта до 10 МиБ.');
+    }
+    const body = new FormData();
+    body.append('file', file, file.name || 'receipt');
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    if (signal?.aborted) abort();
+    else signal?.addEventListener('abort', abort, { once: true });
+    let timedOut = false;
+    const timeout = setTimeout(() => { timedOut = true; abort(); }, 75000);
+    try {
+      controller.signal.throwIfAborted();
+      const result = await request(`/expenses/recognize?${placeQuery({ tripId: id })}`, {
+        method: 'POST', body, signal: controller.signal,
+      });
+      return receiptSuggestions(result);
+    } catch (error) {
+      if (timedOut) throw new Error('Распознавание заняло больше 75 секунд. Заполните расход вручную или повторите попытку.');
+      if (signal?.aborted) throw new Error('Распознавание отменено.');
+      if (error.status === 502 && error.code === 'OCR_SERVICE_ERROR') {
+        error.message = 'Сервис распознавания временно недоступен. Заполните расход вручную или повторите попытку.';
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener('abort', abort);
+    }
+  },
 };

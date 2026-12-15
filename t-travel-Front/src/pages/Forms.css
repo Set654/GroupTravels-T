@@ -62,3 +62,9 @@
 .invite-modal:has(.form-heading p) .invite-actions .button:first-child { width: 156px; }
 .invite-modal:has(.form-heading p) .invite-actions .button:last-child { width: 141px; }
 .invite-modal:not(:has(.form-heading p)) .invite-actions .button:first-child { width: 109px; }
+
+.ocr-fields { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
+.ocr-receipt-note { cursor: default; }
+.ocr-progress { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.file-button[aria-disabled="true"] { opacity: .6; cursor: default; }
+.file-button input:disabled { cursor: default; }
