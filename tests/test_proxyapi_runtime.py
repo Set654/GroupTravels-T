@@ -101,14 +101,14 @@ class ProxyRuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status_code, 422)
             self.assertEqual(response.json()['code'], 'RECEIPT_NOT_RECOGNIZED')
 
-    async def test_existing_currency_rules_remain_unchanged(self):
-        self.mode = 'foreign'
-        self.assertEqual((await self.search()).json()['code'], 'OCR_UNSUPPORTED_CURRENCY')
-        self.mode = 'unknown'
-        response = await self.search()
-        self.assertEqual(response.status_code, 200)
-        self.assertIsNone(response.json()['currency'])
-        self.assertIsNone(response.json()['suggestedAmount'])
+    async def test_amount_is_kept_for_foreign_or_unknown_currency(self):
+        for mode, currency in [('foreign', 'USD'), ('unknown', None)]:
+            with self.subTest(mode=mode):
+                self.mode = mode
+                response = await self.search()
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()['currency'], currency)
+                self.assertEqual(response.json()['suggestedAmount'], 3450)
 
     async def test_one_request_without_queue(self):
         self.mode = 'wait'

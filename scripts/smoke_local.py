@@ -56,8 +56,9 @@ async def main(args):
                     payload=response.json()
                     if response.status_code==200:
                         assert set(payload)=={'suggestedAmount','suggestedTitle','suggestedCategory','currency'}
-                        assert payload['currency'] in {'RUB',None}
-                        assert payload['currency'] is not None or payload['suggestedAmount'] is None
+                        currency=payload['currency']
+                        assert currency is None or (isinstance(currency,str) and
+                            len(currency)==3 and all('A'<=letter<='Z' for letter in currency))
                     else:
                         assert response.status_code==422 and set(payload)=={'code','message'},response.status_code
                     result['checks'].append({'case':path.name,'status':response.status_code,

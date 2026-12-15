@@ -89,16 +89,26 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
                 self.assert_error(await self.post(headers=headers), 401, 'UNAUTHORIZED')
         self.assertEqual(self.backend.calls, 0)
 
-    async def test_unknown_currency_suppresses_amount(self):
+    async def test_unknown_currency_preserves_amount(self):
         self.backend.text = VALID.replace('"RUB"', 'null')
         response = await self.post()
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.json()['currency'])
-        self.assertIsNone(response.json()['suggestedAmount'])
+        self.assertEqual(response.json()['suggestedAmount'], 3450)
 
     async def test_foreign_currency(self):
         self.backend.text = VALID.replace('RUB', 'USD')
-        self.assert_error(await self.post(), 422, 'OCR_UNSUPPORTED_CURRENCY')
+        response = await self.post()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['currency'], 'USD')
+        self.assertEqual(response.json()['suggestedAmount'], 3450)
+
+    async def test_amount_without_title_or_currency_is_useful(self):
+        self.backend.text = VALID.replace('"RUB"', 'null').replace('"Cafe"', 'null')
+        response = await self.post()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'suggestedAmount': 3450,
+                         'suggestedTitle': None, 'suggestedCategory': 'Food', 'currency': None})
 
     async def test_unrecognized_and_malformed_model_output(self):
         for text in ['{}', '{', VALID[:-1], VALID.replace('3450.00', '-1'), VALID.replace('3450.00', 'true'), VALID.replace('3450.00', 'NaN')]:

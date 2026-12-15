@@ -1,5 +1,4 @@
 import asyncio
-from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -85,13 +84,21 @@ class ConfigurationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     Settings(KEY,timeout_seconds=seconds)
 
-    def test_openapi_internal_operation_matches_agreed_contract(self):
+    def test_openapi_describes_independent_amount_and_currency(self):
         import json
         from ocr_app.settings import ROOT
         current=json.loads((ROOT/'docs/openapi.json').read_text(encoding='utf-8'))
-        original=Path.home()/'ocr_service/docs/openapi.json'
-        if original.exists():
-            agreed=json.loads(original.read_text(encoding='utf-8'))
-            self.assertEqual(current['paths'],agreed['paths'])
-            self.assertEqual(current['components'],agreed['components'])
         self.assertEqual(set(current['paths'][ROUTE]['post']['responses']),{'200','400','401','413','415','422','503','504'})
+        schema=current['components']['schemas']['ReceiptSuggestion']
+        self.assertNotIn('allOf',schema)
+        self.assertNotIn('enum',schema['properties']['currency']['anyOf'][0])
+        self.assertNotIn('OCR_UNSUPPORTED_CURRENCY',current['components']['schemas']['OcrError']['properties']['code']['enum'])
+        from ocr_app.normalization import normalize
+        examples=current['paths'][ROUTE]['post']['responses']['200']['content']['application/json']['examples']
+        for example in examples.values():
+            with self.subTest(example=example['summary']):
+                value=example['value']
+                normalized=json.loads(normalize(json.dumps(value)).json_bytes())
+                self.assertEqual(normalized,value)
+        self.assertIsNone(examples['unknownCurrency']['value']['currency'])
+        self.assertGreater(examples['unknownCurrency']['value']['suggestedAmount'],0)

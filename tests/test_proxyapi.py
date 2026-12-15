@@ -54,12 +54,14 @@ class ProxyApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report['error'], 'INCOMPLETE_MODEL_RESPONSE')
         self.assertNotIn('suggestion', report)
 
-    async def test_model_result_is_checked_with_existing_currency_rules(self):
-        text = '{"suggestedAmount":100,"suggestedTitle":"Shop","suggestedCategory":"Food","currency":"USD"}'
-        report = await self.request(text=text)
-        self.assertFalse(report['contractAccepted'])
-        self.assertEqual(report['contractError'], 'OCR_UNSUPPORTED_CURRENCY')
-        self.assertEqual(report['modelText'], text)
+    async def test_readable_amount_is_kept_for_foreign_or_unknown_currency(self):
+        for currency in ['"USD"', 'null']:
+            with self.subTest(currency=currency):
+                text = '{"suggestedAmount":100,"suggestedTitle":"Shop","suggestedCategory":"Food","currency":'+currency+'}'
+                report = await self.request(text=text)
+                self.assertTrue(report['contractAccepted'])
+                self.assertEqual(report['suggestion']['suggestedAmount'], 100)
+                self.assertEqual(report['suggestion']['currency'], json.loads(currency))
 
     async def test_malformed_provider_json_is_rejected(self):
         report = await self.request(raw=b'not JSON')

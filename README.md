@@ -39,9 +39,11 @@
 
 `POST /internal/ocr/recognize`, multipart-поле `file`, `X-Internal-Api-Key`.
 Все четыре поля ответа остаются прежними: suggestedAmount, suggestedTitle,
-suggestedCategory, currency. Неизвестная валюта обнуляет сумму; не-RUB даёт
-422 OCR_UNSUPPORTED_CURRENCY. Идея независимых суммы/валюты отложена:
-[docs/DEFERRED.md](docs/DEFERRED.md). OpenAPI и HTTP-статусы не изменены.
+suggestedCategory, currency. В версии 1.1 читаемая итоговая сумма возвращается
+независимо от валюты: неизвестная валюта — null, иностранная сохраняется отдельно.
+Конвертации и подстановки RUB нет. Если сумма не прочитана, она остаётся null.
+Для подключения требуется обновить старую C#-валидацию:
+[INTEGRATION.md](docs/INTEGRATION.md#переход-с-10-на-11).
 
 JPEG/PNG: максимум 10 МиБ, 20 млн пикселей, 10 000 на сторону; проверяется
 настоящее декодирование. Один запрос без очереди; занятость — 503. Python —

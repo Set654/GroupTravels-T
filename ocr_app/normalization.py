@@ -75,10 +75,6 @@ def normalize(text):
             amount = Decimal(amount)
             if not amount.is_finite() or amount <= 0 or amount % Decimal('0.01'):
                 raise ValueError('Invalid monetary value')
-        if currency not in {None, 'RUB'}:
-            raise OcrError('OCR_UNSUPPORTED_CURRENCY')
-        if currency is None:
-            amount = None
         if amount is None and title is None:
             raise OcrError('RECEIPT_NOT_RECOGNIZED')
         return ReceiptSuggestion(amount, title, category, currency)
