@@ -241,6 +241,10 @@ All endpoints require JWT and accepted trip membership:
 
 Success returns the Places DTO (including attributions where provided). A 409 CITY_SELECTION_REQUIRED is ProblemDetails with top-level candidates; repeat the search with the selected sourceId as cityId, keeping the original city and countryCode. Import only previews a Wikipedia place, without saving it. This preview-only flow is a proposed change to SRS, to be agreed with the analyst. No new migration is needed for these endpoints.
 
-Do not enable saving external place cards in the frontend until attribution persistence and source usage requirements have been agreed and implemented. Existing manual activity creation remains unchanged.
+Search and import are preview-only. A user-confirmed activity can be saved with its unchanged attributions using the existing activity API; do not bulk-save or cache external place results. Source usage requirements still need to be respected.
 
 After preview, send `POST /api/trips/{tripId}/activities` with `type: "Sight"`, `title`, `location`, `description`, `sourceUrl`, UTC `scheduledAt` (or null), and the unchanged `attributions` array. Use editable title/location for missing or long values. GET activities returns persisted attributions. Apply migration `20261213104206_AddActivityAttributions` before starting the API.
+
+## Receipt recognition (OCR)
+
+See [public OCR API and test instructions](docs/OCR/PUBLIC_API.md) and the agreed [internal contract](docs/OCR/INTEGRATION.md). The C# adapter supports the target contract; the Python HTTP service is not yet available. No receipt image or expense is persisted by recognition.

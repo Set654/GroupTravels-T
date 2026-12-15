@@ -9,6 +9,7 @@ using TripService.Application.Expenses;
 using TripService.Application.Flights.Interfaces;
 using TripService.Application.Logs;
 using TripService.Application.Places;
+using TripService.Application.Receipts;
 using TripService.Application.Trips;
 using TripService.Application.Users;
 using TripService.Infrastructure.Configuration;
@@ -17,6 +18,7 @@ using TripService.Infrastructure.Options;
 using TripService.Infrastructure.Persistence;
 using TripService.Infrastructure.Persistence.Repositories;
 using TripService.Infrastructure.Places;
+using TripService.Infrastructure.Receipts;
 using TripService.Infrastructure.Repositories;
 
 namespace TripService.Infrastructure;
@@ -103,6 +105,19 @@ public static class DependencyInjection
             })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .RedactLoggedHeaders(new[] { PlacesClient.ApiKeyHeader });
+
+        services.Configure<PythonOcrOptions>(configuration.GetSection(PythonOcrOptions.SectionName));
+        services.AddHttpClient<IReceiptRecognitionClient, ReceiptRecognitionClient>(client =>
+            {
+                client.Timeout = Timeout.InfiniteTimeSpan;
+                client.MaxResponseContentBufferSize = 64 * 1024;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false
+            })
+            .RedactLoggedHeaders(new[] { "X-Internal-Api-Key" });
 
         return services;
     }

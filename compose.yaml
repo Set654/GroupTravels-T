@@ -53,6 +53,9 @@ services:
       SmsRu__ApiId: "${SMS_RU_API_ID:-}"
       SmsRu__Sender: "${SMS_RU_SENDER:-}"
       SmsRu__TestMode: "${SMS_RU_TEST_MODE:-true}"
+      PythonOcr__BaseUrl: "${PYTHON_OCR_BASE_URL:-}"
+      PythonOcr__ApiKey: "${PYTHON_OCR_INTERNAL_API_KEY:-}"
+      PythonOcr__TimeoutSeconds: "60"
     ports:
       - "127.0.0.1:${TTRAVEL_API_PORT:-8080}:8080"
 
