@@ -76,7 +76,7 @@ $composeEnv = if (Test-Path -LiteralPath $composeEnvPath) {
 }
 $composeKeys = @(
     'POSTGRES_PASSWORD', 'JWT_SIGNING_KEY_BASE64', 'OTP_HMAC_KEY_BASE64',
-    'PYTHON_FLIGHTS_INTERNAL_API_KEY', 'PYTHON_PLACES_INTERNAL_API_KEY'
+    'PYTHON_FLIGHTS_INTERNAL_API_KEY', 'PYTHON_PLACES_INTERNAL_API_KEY', 'PYTHON_OCR_INTERNAL_API_KEY'
 )
 $composeRandom = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 try {
@@ -157,6 +157,26 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health/live
 
 В этой конфигурации .NET обращается к `http://flights:8000/` и `http://places:8001/` внутри сети Compose. Docker публикует только порт .NET API на loopback. Проверки `/health` показывают, что экземпляры Python отвечают. Работу внешних провайдеров подтверждают отдельные запросы поиска и импорта.
 
+### Запуск с OCR
+
+Дополнение `compose.ocr.yaml` подключает OCR к общей сети Compose. Оно использует Dockerfile из ветки `OCR-service`. Если рабочей копии ещё нет, создайте её из корня репозитория.
+
+```powershell
+git fetch origin
+git worktree add --detach ../GroupTravels-T-Python-Ocr 0764fd29ccafd8c389fe8738360b702102dfb47a
+```
+
+В локальном `.env` задайте `PYTHON_OCR_INTERNAL_API_KEY` и `PROXYAPI_API_KEY`. Одно значение межсервисного ключа передаётся .NET как `PythonOcr__ApiKey` и OCR как `INTERNAL_API_KEY`. Ключ ProxyAPI поступает только в OCR. В сети Compose API обращается к `http://ocr:8002/`. Для OCR используется один worker из Dockerfile.
+
+Запуск всех трёх Python-сервисов и React.
+
+```powershell
+docker compose -f compose.yaml -f compose.python.yaml -f compose.ocr.yaml -f compose.web.yaml config --quiet
+docker compose -f compose.yaml -f compose.python.yaml -f compose.ocr.yaml -f compose.web.yaml up --build -d
+```
+
+Чтобы запустить OCR отдельно от Flights и Places, уберите `-f compose.python.yaml`. Результат OCR заполняет черновик формы расхода. Расход появляется в PostgreSQL после подтверждения пользователем.
+
 ### Запуск с React
 
 Сборка `frontend1` использует .NET API через прокси `/api/`. Поездки, расходы и погашения хранятся в PostgreSQL. Отправка OTP через веб-прокси требует настроенного SMS-провайдера.
@@ -165,14 +185,14 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health/live
 
 ```powershell
 git fetch origin
-git worktree add --detach ../GroupTravels-T-Frontend 6427a4719370112dd99719043ed74b0a8c1261de
+git worktree add --detach ../GroupTravels-T-Frontend bcfc9f8a21742bf4eec395f797bb50cc86ea8016
 ```
 
 Если соседняя рабочая копия уже есть, переключите её на проверенный коммит.
 
 ```powershell
 git fetch origin
-git -C ../GroupTravels-T-Frontend switch --detach 6427a4719370112dd99719043ed74b0a8c1261de
+git -C ../GroupTravels-T-Frontend switch --detach bcfc9f8a21742bf4eec395f797bb50cc86ea8016
 ```
 
 Запуск с базой и .NET API.
