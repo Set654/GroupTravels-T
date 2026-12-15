@@ -1,0 +1,326 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "T-Travel OCR Internal API",
+    "version": "1.0.0",
+    "description": "Agreed OCR API v1. Python implementation uses ProxyAPI. The user reviews and confirms the expense draft."
+  },
+  "paths": {
+    "/internal/ocr/recognize": {
+      "post": {
+        "operationId": "recognizeReceipt",
+        "summary": "Распознать один печатный чек на русском или английском",
+        "description": "Один JPEG/PNG до 10 485 760 байт включительно, до 20 000 000 пикселей и до 10 000 пикселей по каждой стороне включительно. Изображение должно успешно декодироваться. Распознавание выполняется по одному запросу без очереди; занятость возвращает 503. Внутренний таймаут Python — 50 секунд, общий таймаут клиента C# — 60 секунд. Результат не создаёт расход. Пока валюта неизвестна, suggestedAmount равен null; распознанная валюта кроме RUB возвращает 422 OCR_UNSUPPORTED_CURRENCY.",
+        "security": [
+          {
+            "InternalApiKey": []
+          }
+        ],
+        "x-python-timeout-seconds": 50,
+        "x-csharp-timeout-seconds": 60,
+        "x-max-concurrent-recognitions": 1,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Один чек на одном изображении JPEG/PNG. Лимит относится к байтам файла, а не всего multipart-запроса. Расширение и объявленный MIME не заменяют проверку содержимого и декодирования.",
+                    "x-max-file-size-bytes": 10485760,
+                    "x-max-image-pixels": 20000000,
+                    "x-max-image-width": 10000,
+                    "x-max-image-height": 10000
+                  }
+                }
+              },
+              "encoding": {
+                "file": {
+                  "contentType": "image/jpeg, image/png"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Черновик для предзаполнения формы. Все четыре ключа обязательны; неизвестная категория — Other. При currency = null поле suggestedAmount обязательно null. Дата и позиции в этот HTTP-контракт не входят.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptSuggestion"
+                },
+                "examples": {
+                  "rubReceipt": {
+                    "summary": "Иллюстрация распознанного рублёвого чека",
+                    "value": {
+                      "suggestedAmount": 3450.0,
+                      "suggestedTitle": "Ресторан Сыроварня",
+                      "suggestedCategory": "Food",
+                      "currency": "RUB"
+                    }
+                  },
+                  "unknownCurrency": {
+                    "summary": "Название известно, валюта и сумма не предзаполняются",
+                    "value": {
+                      "suggestedAmount": null,
+                      "suggestedTitle": "Магазин",
+                      "suggestedCategory": "Other",
+                      "currency": null
+                    }
+                  },
+                  "unknownTitle": {
+                    "summary": "Итог и валюта распознаны, название и категория неизвестны",
+                    "value": {
+                      "suggestedAmount": 174.0,
+                      "suggestedTitle": null,
+                      "suggestedCategory": "Other",
+                      "currency": "RUB"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_RECEIPT_FILE — некорректный файл, в том числе повреждённое изображение, которое нельзя декодировать.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrError"
+                },
+                "example": {
+                  "code": "INVALID_RECEIPT_FILE",
+                  "message": "Не удалось прочитать изображение чека."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED — отсутствует или неверен внутренний ключ. Это межсервисная аутентификация, не пользовательский JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrError"
+                },
+                "example": {
+                  "code": "UNAUTHORIZED",
+                  "message": "Неверный внутренний ключ."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "RECEIPT_TOO_LARGE — превышен размер файла, число пикселей или предел любой стороны изображения.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrError"
+                },
+                "example": {
+                  "code": "RECEIPT_TOO_LARGE",
+                  "message": "Изображение чека превышает допустимые ограничения."
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_RECEIPT_TYPE — формат изображения не JPEG/PNG.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrError"
+                },
+                "example": {
+                  "code": "UNSUPPORTED_RECEIPT_TYPE",
+                  "message": "Поддерживаются только JPEG и PNG."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "RECEIPT_NOT_RECOGNIZED — не удалось извлечь полезные данные. OCR_UNSUPPORTED_CURRENCY — распознана валюта кроме RUB. Различать по полю code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrError"
+                },
+                "examples": {
+                  "notRecognized": {
+                    "value": {
+                      "code": "RECEIPT_NOT_RECOGNIZED",
+                      "message": "Не удалось распознать полезные данные чека."
+                    }
+                  },
+                  "unsupportedCurrency": {
+                    "value": {
+                      "code": "OCR_UNSUPPORTED_CURRENCY",
+                      "message": "В MVP поддерживаются только чеки в рублях."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "OCR_SERVICE_UNAVAILABLE — модель недоступна либо уже выполняется распознавание. Очереди нет.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrError"
+                },
+                "example": {
+                  "code": "OCR_SERVICE_UNAVAILABLE",
+                  "message": "Сервис распознавания временно недоступен."
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "OCR_TIMEOUT — превышен внутренний таймаут Python 50 секунд.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrError"
+                },
+                "example": {
+                  "code": "OCR_TIMEOUT",
+                  "message": "Не удалось распознать чек вовремя."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "InternalApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Internal-Api-Key",
+        "description": "Общий секрет C# и Python OCR. Передаётся отдельно, не хранится в Git. Не является ключом Geoapify или авиапоиска."
+      }
+    },
+    "schemas": {
+      "ReceiptSuggestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "suggestedAmount",
+          "suggestedTitle",
+          "suggestedCategory",
+          "currency"
+        ],
+        "properties": {
+          "suggestedAmount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "multipleOf": 0.01
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Положительная сумма в RUB с точностью не более двух знаков после запятой либо null. JSON number, не строка. Если currency = null, сумма обязательно null. Для денежных вычислений и чтения на C# использовать decimal; наличие двух нулей в текстовой записи JSON не требуется."
+          },
+          "suggestedTitle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Предлагаемое название расхода; неизвестное значение — JSON null."
+          },
+          "suggestedCategory": {
+            "type": "string",
+            "enum": [
+              "Food",
+              "Transport",
+              "House",
+              "Leisure",
+              "Other"
+            ],
+            "description": "Всегда одно из пяти значений, без null. Неизвестная категория — Other."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$",
+                "enum": [
+                  "RUB"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "В успешном ответе RUB либо null. Распознанная другая валюта даёт 422 OCR_UNSUPPORTED_CURRENCY; конвертации нет."
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "currency": {
+                  "type": "null"
+                }
+              },
+              "required": [
+                "currency"
+              ]
+            },
+            "then": {
+              "properties": {
+                "suggestedAmount": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "OcrError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "INVALID_RECEIPT_FILE",
+              "UNAUTHORIZED",
+              "RECEIPT_TOO_LARGE",
+              "UNSUPPORTED_RECEIPT_TYPE",
+              "RECEIPT_NOT_RECOGNIZED",
+              "OCR_UNSUPPORTED_CURRENCY",
+              "OCR_SERVICE_UNAVAILABLE",
+              "OCR_TIMEOUT"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "Безопасное описание ошибки. Клиент различает ошибки по HTTP-статусу и code, а не по тексту message."
+          }
+        }
+      }
+    }
+  }
+}
