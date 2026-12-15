@@ -166,7 +166,7 @@ git fetch origin
 git worktree add --detach ../GroupTravels-T-Python-Ocr 0764fd29ccafd8c389fe8738360b702102dfb47a
 ```
 
-В локальном `.env` задайте `PYTHON_OCR_INTERNAL_API_KEY` и `PROXYAPI_API_KEY`. Одно значение межсервисного ключа передаётся .NET как `PythonOcr__ApiKey` и OCR как `INTERNAL_API_KEY`. Ключ ProxyAPI поступает только в OCR. В сети Compose API обращается к `http://ocr:8002/`. Для OCR используется один worker из Dockerfile.
+В локальном `.env` задайте `PYTHON_OCR_INTERNAL_API_KEY` и `PROXYAPI_API_KEY`. Одно значение межсервисного ключа передаётся .NET как `PythonOcr__ApiKey` и OCR как `INTERNAL_API_KEY`. Ключ ProxyAPI поступает только в OCR. Модель и бюджет по умолчанию заданы в PROXYAPI_MODEL и OCR_MAX_COMPLETION_TOKENS. При необходимости их можно переопределить в .env. В сети Compose API обращается к `http://ocr:8002/`. Для OCR используется один worker из Dockerfile.
 
 Запуск всех трёх Python-сервисов и React.
 
