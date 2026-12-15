@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["currency", "suggestedAmount", "suggestedTitle", "suggestedCategory"],
+  "properties": {
+    "currency": {"type": ["string", "null"], "pattern": "^[A-Z]{3}$"},
+    "suggestedAmount": {"type": ["number", "null"], "exclusiveMinimum": 0, "multipleOf": 0.01},
+    "suggestedTitle": {"type": ["string", "null"], "maxLength": 500},
+    "suggestedCategory": {"type": "string", "enum": ["Food", "Transport", "House", "Leisure", "Other"]}
+  }
+}

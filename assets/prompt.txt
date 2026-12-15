@@ -1,0 +1,7 @@
+Read this printed receipt and return only the four JSON fields requested by the schema.
+First determine currency. Only report a currency whose code, symbol or name is actually printed. If none is printed, currency and suggestedAmount must BOTH be null even when the total is readable. English text does not imply USD and Russian text does not imply RUB. Do not invent a currency to justify returning an amount.
+suggestedAmount: the final payable total after discounts and rounding, not subtotal, tax, cash received, change, an item price, or a card balance. Use a positive JSON number with at most two decimal places, or null if unreadable.
+suggestedTitle: the printed shop or seller name in its original language, at most 500 characters. Do not use the cashier, city, bank or payment terminal brand as the seller. Return null if unreadable.
+suggestedCategory: Food for groceries/restaurants, Transport for travel/transport, House for accommodation/household, Leisure for entertainment, otherwise Other. Use a specific category only if supported by what was purchased; otherwise Other. Never null.
+currency: identify the ISO currency code from printed currency names, symbols or codes, otherwise null. Preserve a recognized non-RUB code; the application rejects unsupported currencies rather than converting them.
+Do not extract dates or list purchased items. Do not explain your answer, copy these instructions, invent missing values, or repeat text. Unknown values must be JSON null, not the string "null".

@@ -1,33 +1,15 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-WORKDIR /src
-
-COPY TripService.Domain/TripService.Domain.csproj TripService.Domain/
-COPY TripService.Application/TripService.Application.csproj TripService.Application/
-COPY TripService.Infrastructure/TripService.Infrastructure.csproj TripService.Infrastructure/
-COPY TripService.Api/TripService.Api.csproj TripService.Api/
-RUN dotnet restore TripService.Api/TripService.Api.csproj
-
-COPY TripService.Domain/ TripService.Domain/
-COPY TripService.Application/ TripService.Application/
-COPY TripService.Infrastructure/ TripService.Infrastructure/
-COPY TripService.Api/ TripService.Api/
-RUN dotnet publish TripService.Api/TripService.Api.csproj -c Release --no-restore -o /out/api -p:UseAppHost=false
-
-FROM build AS migration-script
-RUN dotnet tool install dotnet-ef --tool-path /tools --version 10.0.0
-RUN ConnectionStrings__DefaultConnection="Host=localhost;Database=GroupTravels;Username=ttravel" \
-    /tools/dotnet-ef migrations script --configuration Release --no-build --idempotent \
-    --project TripService.Infrastructure --startup-project TripService.Api \
-    --context AppDbContext --output /out/migrations.sql
-
-FROM postgres:18-alpine AS migrator
-COPY --from=migration-script /out/migrations.sql /opt/ttravel/migrations.sql
-USER postgres
-ENTRYPOINT ["psql", "-X", "--set=ON_ERROR_STOP=1", "--file=/opt/ttravel/migrations.sql"]
-
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS api
-WORKDIR /app
-COPY --from=build /out/api/ ./
-EXPOSE 8080
-USER $APP_UID
-ENTRYPOINT ["dotnet", "TripService.Api.dll"]
+FROM python:3.12-slim
+RUN groupadd --gid 10001 ocr && useradd --uid 10001 --gid 10001 --create-home ocr
+WORKDIR /service
+COPY requirements.txt ./
+RUN python -m pip install --no-cache-dir -r requirements.txt
+COPY ocr_app ./ocr_app
+COPY assets ./assets
+COPY docs ./docs
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    OCR_RUNTIME_DIRECTORY=/tmp/ocr-runtime
+USER 10001:10001
+EXPOSE 8002
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health',timeout=2).close()"]
+ENTRYPOINT ["python", "-m", "uvicorn"]
+CMD ["ocr_app.api:create_app", "--factory", "--host", "0.0.0.0", "--port", "8002", "--workers", "1", "--no-access-log", "--no-server-header"]

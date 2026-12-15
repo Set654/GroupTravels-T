@@ -1,17 +1,11 @@
-# Visual Studio
-.vs/
-*.user
-*.suo
-
-# .NET
-bin/
-obj/
-
-# Tests
-TestResults/
-
-# Local secrets
 .env
 .env.*
 !.env.example
-appsettings.*.local.json
+.venv/
+__pycache__/
+*.py[cod]
+.runtime/
+models/
+runtime/
+results/
+*.log
