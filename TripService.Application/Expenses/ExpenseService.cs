@@ -1,4 +1,5 @@
 using TripService.Application.Trips;
+using TripService.Application.Receipts;
 
 namespace TripService.Application.Expenses;
 
@@ -7,11 +8,17 @@ public sealed class ExpenseService
     private readonly IExpenseRepository _expenses;
     private readonly ITripRepository _trips;
 
-    public ExpenseService(IExpenseRepository expenses, ITripRepository trips)
+    private readonly IReceiptThumbnailGenerator _thumbnails;
+
+    public ExpenseService(IExpenseRepository expenses, ITripRepository trips, IReceiptThumbnailGenerator thumbnails)
     {
         _expenses = expenses;
         _trips = trips;
+        _thumbnails = thumbnails;
     }
+
+    public Task<byte[]?> GetReceiptThumbnailAsync(int userId, int tripId, int expenseId, CancellationToken ct) =>
+        _expenses.GetReceiptThumbnailAsync(userId, tripId, expenseId, ct);
 
     public async Task<IReadOnlyList<ExpenseItem>?> ListAsync(int userId, int tripId, CancellationToken ct)
     {
@@ -19,7 +26,8 @@ public sealed class ExpenseService
         return await _expenses.ListAsync(tripId, ct);
     }
 
-    public async Task<int?> CreateAsync(int userId, int tripId, CreateExpenseCommand command, CancellationToken ct)
+    public async Task<int?> CreateAsync(int userId, int tripId, CreateExpenseCommand command, CancellationToken ct,
+        Stream? receiptImage = null)
     {
         if (await _trips.GetAccessAsync(userId, tripId, ct) is null) return null;
         var title = command.Title?.Trim();
@@ -35,8 +43,14 @@ public sealed class ExpenseService
         if (!accepted.Contains(command.PaidByMemberId) || splits.Any(s => !accepted.Contains(s.MemberId)))
             throw new ExpenseValidationException("MEMBER_NOT_IN_TRIP", "Плательщик и участники расхода должны быть принятыми участниками поездки.");
 
+        // Generate the thumbnail before any database write. A failure cannot create a partial expense.
+        var thumbnail = receiptImage is null ? null : await _thumbnails.GenerateAsync(receiptImage, ct);
+        if (receiptImage is not null && (thumbnail is null ||
+            thumbnail.Length is 0 or > ReceiptThumbnailLimits.MaxThumbnailBytes))
+            throw ReceiptThumbnailException.GenerationFailed();
+
         return await _expenses.CreateAsync(userId, tripId, command.PaidByMemberId,
-            title, category, command.TotalAmount, splits, ct);
+            title, category, command.TotalAmount, splits, ct, thumbnail);
     }
 
     private static IReadOnlyList<ExpenseShare> PrepareSplits(CreateExpenseCommand command)

@@ -248,3 +248,7 @@ After preview, send `POST /api/trips/{tripId}/activities` with `type: "Sight"`, 
 ## Receipt recognition (OCR)
 
 See [public OCR API and test instructions](docs/OCR/PUBLIC_API.md) and the agreed [internal contract](docs/OCR/INTEGRATION.md). The C# adapter targets OCR v1.1 from Python branch `OCR-service` (commit `bd0d5f1`). Joint live verification remains required. No receipt image or expense is persisted by recognition.
+
+## Receipt thumbnails
+
+See [receipt thumbnail API and acceptance checks](docs/OCR/RECEIPT_THUMBNAIL.md). Existing JSON expense creation is unchanged; multipart confirmation accepts the existing request as text field `expense` and JPEG/PNG field `file`. Only a bounded JPEG thumbnail is stored with the expense in PostgreSQL. Read it using the authorized route returned as `receiptThumbnailUrl`. OCR itself does not persist attachments. Apply migration `20261217160000_AddExpenseReceiptThumbnail` to the target database; rebuild the nginx proxy for the new multipart expense route.

@@ -1,4 +1,5 @@
 ﻿using TripService.Application.Expenses;
+using TripService.Application.Receipts;
 using TripService.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using TripService.Domain.Entities;
@@ -23,8 +24,15 @@ public class ExpenseRepository : IExpenseRepository
     string category,
     decimal totalAmount,
     IReadOnlyList<ExpenseShare> splits,
-    CancellationToken ct)
+    CancellationToken ct,
+    byte[]? receiptThumbnail = null)
     {
+        if (receiptThumbnail is not null &&
+            (receiptThumbnail.Length is < 3 or > ReceiptThumbnailLimits.MaxThumbnailBytes ||
+             receiptThumbnail[0] != 255 ||
+             receiptThumbnail[1] != 216 || receiptThumbnail[2] != 255))
+            throw new ArgumentException("Некорректная миниатюра чека.", nameof(receiptThumbnail));
+
         const decimal maxAmount = 9999999999999999.99m;
 
         if (totalAmount <= 0 ||
@@ -146,6 +154,7 @@ public class ExpenseRepository : IExpenseRepository
             Category = category,
             Amount = totalAmount,
             ReceiptPhotoUrl = null,
+            ReceiptThumbnail = receiptThumbnail,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -208,12 +217,21 @@ public class ExpenseRepository : IExpenseRepository
                         s.MemberId,
                         s.ShareAmount
                     ))
-                    .ToList()
+                    .ToList(),
+                e.ReceiptThumbnail != null
             ))
             .ToListAsync(ct);
 
         return expenses;
     }
+
+    public Task<byte[]?> GetReceiptThumbnailAsync(int userId, int tripId, int expenseId, CancellationToken ct) =>
+        _context.Expenses.AsNoTracking()
+            .Where(e => e.Id == expenseId && e.TripId == tripId &&
+                _context.TripMembers.Any(m => m.TripId == tripId && m.UserId == userId &&
+                    m.Status == "Accepted"))
+            .Select(e => e.ReceiptThumbnail)
+            .SingleOrDefaultAsync(ct);
 
     public async Task<BalanceSource> GetBalanceSourceAsync(
         int tripId,

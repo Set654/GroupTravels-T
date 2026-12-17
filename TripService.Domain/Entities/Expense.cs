@@ -10,6 +10,7 @@ namespace TripService.Domain.Entities;
         public required string Category { get; set; }
         public decimal Amount { get; set; }
         public string? ReceiptPhotoUrl { get; set; }
+        public byte[]? ReceiptThumbnail { get; set; }
         public DateTime CreatedAt { get; set; }
 
 
