@@ -15,6 +15,14 @@ function saveSession(token, user) {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token, user }));
 }
 
+async function signIn(result) {
+  if (!result.token) throw new Error('Сервер не вернул токен');
+  const user = await request('/user/profile', { token: result.token });
+  if (user.userId !== result.userId || typeof user.name !== 'string') throw new Error('Некорректный профиль пользователя');
+  saveSession(result.token, user);
+  return user;
+}
+
 async function request(path, { method = 'GET', body, anonymous = false, token = readSession()?.token, idempotencyKey, signal } = {}) {
   const headers = { Accept: 'application/json' };
   if (!anonymous) {
@@ -188,11 +196,16 @@ export const api = {
   },
   async verifyCode(phone, code) {
     const result = await request('/auth/phone/verify-code', { method: 'POST', body: { phone, code }, anonymous: true });
-    if (!result.token) throw new Error('Сервер не вернул токен');
-    const user = await request('/user/profile', { token: result.token });
-    if (user.userId !== result.userId || typeof user.name !== 'string') throw new Error('Некорректный профиль пользователя');
-    saveSession(result.token, user);
+    const user = await signIn(result);
     return { user, isNewUser: result.isNewUser };
+  },
+  async isDemoEnabled(signal) {
+    const result = await request('/auth/demo', { anonymous: true, signal });
+    return result.enabled === true;
+  },
+  async signInDemo() {
+    const result = await request('/auth/demo', { method: 'POST', body: {}, anonymous: true });
+    return signIn(result);
   },
   async getProfile() {
     const token = readSession()?.token;
@@ -204,7 +217,7 @@ export const api = {
   async updateProfile(changes) {
     const token = readSession()?.token;
     const body = {};
-    for (const field of ['email', 'tbankPaymentUrl', 'isDarkTheme']) {
+    for (const field of ['name', 'email', 'tbankPaymentUrl', 'isDarkTheme']) {
       if (changes[field] !== undefined) body[field] = changes[field];
     }
     const user = await request('/user/profile', { method: 'PUT', body, token });
