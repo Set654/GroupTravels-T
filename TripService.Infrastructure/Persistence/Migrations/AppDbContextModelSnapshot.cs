@@ -53,6 +53,10 @@ namespace TripService.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("receipt_photo_url");
 
+                    b.Property<byte[]>("ReceiptThumbnail")
+                        .HasColumnType("bytea")
+                        .HasColumnName("receipt_thumbnail");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -72,6 +76,8 @@ namespace TripService.Infrastructure.Persistence.Migrations
                     b.ToTable("expenses", null, t =>
                         {
                             t.HasCheckConstraint("CK_expenses_amount", "amount>0");
+
+                            t.HasCheckConstraint("CK_expenses_receipt_thumbnail_size", "receipt_thumbnail IS NULL OR octet_length(receipt_thumbnail) BETWEEN 1 AND 262144");
                         });
                 });
 

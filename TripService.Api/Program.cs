@@ -1,4 +1,5 @@
 using TripService.Api.Extensions;
+using TripService.Api.OpenApi;
 using TripService.Application.Trips;
 using TripService.Infrastructure;
 using TripService.Application.Logs;
@@ -65,7 +66,7 @@ smsClient?.ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(1
 
 builder.Services.AddJwtAuthentication(builder.Configuration);
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddOperationTransformer<ExpenseMultipartOperationTransformer>());
 
 var app = builder.Build();
 

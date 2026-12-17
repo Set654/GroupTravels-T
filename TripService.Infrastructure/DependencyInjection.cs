@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IOtpChallengeRepository, OtpChallengeRepository>();
 
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
+        services.AddSingleton<IReceiptThumbnailGenerator, ReceiptThumbnailGenerator>();
 
         services.AddScoped<ISettlementRepository, SettlementRepository>();
 

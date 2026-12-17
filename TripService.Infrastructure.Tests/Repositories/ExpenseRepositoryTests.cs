@@ -1,4 +1,5 @@
 using System.Data.Common;
+using SkiaSharp;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
@@ -655,6 +656,59 @@ public class ExpenseRepositoryTests
                 l.ActionType == "ExpenseCreated"));
     }
     [Fact]
+    public async Task ReceiptThumbnail_IsReturnedOnlyToAcceptedMembersOfTheExpenseTrip()
+    {
+        await using var context = CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var (tripId, payerId, memberId, userId) = await CreateTripWithMembersAsync(context);
+        var (otherTripId, _, _, otherUserId) = await CreateTripWithMembersAsync(context);
+
+        var thumbnail = await MakeReceiptThumbnailAsync();
+        var repo = new ExpenseRepository(context);
+        int expenseId = await repo.CreateAsync(userId, tripId, payerId, "Кафе", "Food", 100m,
+            new[] { new ExpenseShare(memberId, 100m) }, default, thumbnail);
+        int manualId = await repo.CreateAsync(userId, tripId, payerId, "Такси", "Transport", 100m,
+            new[] { new ExpenseShare(memberId, 100m) }, default);
+
+        var items = await repo.ListAsync(tripId, default);
+        Assert.Equal($"/api/trips/{tripId}/expenses/{expenseId}/receipt",
+            Assert.Single(items, e => e.ExpenseId == expenseId).ReceiptThumbnailUrl);
+        Assert.Null(Assert.Single(items, e => e.ExpenseId == manualId).ReceiptThumbnailUrl);
+
+        Assert.Equal(thumbnail, await repo.GetReceiptThumbnailAsync(userId, tripId, expenseId, default));
+        Assert.Null(await repo.GetReceiptThumbnailAsync(userId, tripId, manualId, default));
+        Assert.Null(await repo.GetReceiptThumbnailAsync(otherUserId, tripId, expenseId, default));
+        Assert.Null(await repo.GetReceiptThumbnailAsync(otherUserId, otherTripId, expenseId, default));
+
+        var guest = new TripMember
+        {
+            TripId = tripId, UserId = otherUserId, Role = "Member", Status = "Pending"
+        };
+        context.TripMembers.Add(guest);
+        await context.SaveChangesAsync();
+        Assert.Null(await repo.GetReceiptThumbnailAsync(otherUserId, tripId, expenseId, default));
+
+        guest.Status = "Accepted";
+        await context.SaveChangesAsync();
+        Assert.Equal(thumbnail, await repo.GetReceiptThumbnailAsync(otherUserId, tripId, expenseId, default));
+
+        guest.Status = "Declined";
+        await context.SaveChangesAsync();
+        Assert.Null(await repo.GetReceiptThumbnailAsync(otherUserId, tripId, expenseId, default));
+    }
+
+    private static async Task<byte[]> MakeReceiptThumbnailAsync()
+    {
+        using var source = new SKBitmap(16, 8);
+        source.Erase(SKColors.White);
+        using var data = source.Encode(SKEncodedImageFormat.Png, 100)
+            ?? throw new InvalidOperationException("Failed to encode test receipt.");
+        using var stream = new MemoryStream(data.ToArray());
+        return await new TripService.Infrastructure.Receipts.ReceiptThumbnailGenerator()
+            .GenerateAsync(stream, default);
+    }
+
+    [Fact]
     public async Task ListAsync_ReturnsExpensesWithSplits()
     {
         await using var context = CreateContext();
@@ -1265,8 +1319,10 @@ public class ExpenseRepositoryTests
 
         await thirdTransaction.RollbackAsync();
     }
-    [Fact]
-    public async Task CreateAsync_WithoutExternalTransaction_CommitsAllRecords()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreateAsync_WithoutExternalTransaction_CommitsAllRecords(bool withReceipt)
     {
         int tripId;
         int payerId;
@@ -1287,6 +1343,7 @@ public class ExpenseRepositoryTests
         try
         {
             int expenseId;
+            var thumbnail = withReceipt ? await MakeReceiptThumbnailAsync() : null;
 
             await using (var context = CreateContext())
             {
@@ -1306,7 +1363,7 @@ public class ExpenseRepositoryTests
                     new ExpenseShare(payerId, 500m),
                     new ExpenseShare(memberId, 500m)
                     },
-                    CancellationToken.None);
+                    CancellationToken.None, thumbnail);
 
                 Assert.Null(context.Database.CurrentTransaction);
             }
@@ -1319,6 +1376,8 @@ public class ExpenseRepositoryTests
 
             Assert.Equal(tripId, expense.TripId);
             Assert.Equal(1000m, expense.Amount);
+            Assert.Equal(thumbnail, expense.ReceiptThumbnail);
+            Assert.Null(expense.ReceiptPhotoUrl);
 
             var splits = await verificationContext.ExpenseSplits
                 .AsNoTracking()
@@ -1342,8 +1401,10 @@ public class ExpenseRepositoryTests
             await DeleteTripFixtureAsync(tripId, userId);
         }
     }
-    [Fact]
-    public async Task CreateAsync_WhenLogSaveFails_RollsBackAllRecords()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreateAsync_WhenLogSaveFails_RollsBackAllRecords(bool withReceipt)
     {
         await using var context = CreateContext();
 
@@ -1364,6 +1425,7 @@ public class ExpenseRepositoryTests
         """);
 
         var repository = new ExpenseRepository(context);
+        var thumbnail = withReceipt ? await MakeReceiptThumbnailAsync() : null;
 
         var splits = new List<ExpenseShare>
     {
@@ -1380,7 +1442,7 @@ public class ExpenseRepositoryTests
                 "Accommodation",
                 1000m,
                 splits,
-                CancellationToken.None));
+                CancellationToken.None, thumbnail));
 
         var postgresException =
             Assert.IsType<PostgresException>(

@@ -12,6 +12,8 @@ namespace TripService.Infrastructure.Persistence.Configuratinos;
             builder.ToTable("expenses", table =>
             {
                 table.HasCheckConstraint("CK_expenses_amount", "amount>0");
+                table.HasCheckConstraint("CK_expenses_receipt_thumbnail_size",
+                    "receipt_thumbnail IS NULL OR octet_length(receipt_thumbnail) BETWEEN 1 AND 262144");
             });
 
             builder.HasKey(e => e.Id);
@@ -28,6 +30,7 @@ namespace TripService.Infrastructure.Persistence.Configuratinos;
             builder.Property(e => e.Amount).HasColumnName("amount").HasColumnType("numeric(18,2)").IsRequired();
 
             builder.Property(e => e.ReceiptPhotoUrl).HasColumnName("receipt_photo_url").HasColumnType("text").IsRequired(false);
+            builder.Property(e => e.ReceiptThumbnail).HasColumnName("receipt_thumbnail").HasColumnType("bytea").IsRequired(false);
             builder.Property(e => e.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone").IsRequired();
 
             builder.HasOne(e => e.Trip).WithMany().HasForeignKey(e => e.TripId).OnDelete(DeleteBehavior.Restrict);
