@@ -1,11 +1,11 @@
 namespace TripService.Application.Receipts;
 
-// Internal transport result. Currency is never included in the public suggestion.
+// Internal transport result. Currency is a recognized code or null; no conversion is performed.
 public sealed record OcrResult(decimal? SuggestedAmount, string? SuggestedTitle,
     string SuggestedCategory, string? Currency);
 
 public sealed record ReceiptSuggestion(decimal? SuggestedAmount, string? SuggestedTitle,
-    string SuggestedCategory);
+    string SuggestedCategory, string? Currency);
 
 public interface IReceiptRecognitionClient
 {

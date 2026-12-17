@@ -31,8 +31,7 @@ public sealed class ReceiptRecognitionService(ITripRepository trips, IReceiptRec
         // Python owns full decoding, pre-decode pixel limits and model concurrency.
         image.Position = 0;
         var result = await client.RecognizeAsync(image, mediaType, ct);
-        if (result is null || result.Currency is not (null or "RUB") ||
-            (result.Currency is null && result.SuggestedAmount is not null) ||
+        if (result is null || !IsValidCurrency(result.Currency) ||
             result.SuggestedCategory is not ("Food" or "Transport" or "House" or "Leisure" or "Other") ||
             result.SuggestedTitle is { Length: > 500 })
             throw ReceiptRecognitionException.UpstreamFailure();
@@ -43,9 +42,12 @@ public sealed class ReceiptRecognitionService(ITripRepository trips, IReceiptRec
             catch (ExpenseValidationException ex) { throw ReceiptRecognitionException.UpstreamFailure(inner: ex); }
         }
         var title = string.IsNullOrWhiteSpace(result.SuggestedTitle) ? null : result.SuggestedTitle.Trim();
-        if (title is null && result.SuggestedAmount is null && result.SuggestedCategory == "Other")
+        if (title is null && result.SuggestedAmount is null)
             throw ReceiptRecognitionException.UpstreamFailure();
 
-        return new ReceiptSuggestion(result.SuggestedAmount, title, result.SuggestedCategory);
+        return new ReceiptSuggestion(result.SuggestedAmount, title, result.SuggestedCategory, result.Currency);
     }
+
+    private static bool IsValidCurrency(string? currency) =>
+        currency is null || (currency.Length == 3 && currency.All(c => c is >= 'A' and <= 'Z'));
 }
