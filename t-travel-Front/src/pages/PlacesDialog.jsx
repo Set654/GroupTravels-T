@@ -10,11 +10,11 @@ function safeLink(value) {
   } catch { return null; }
 }
 
-export function PlaceSources({ attributions = [], sourceUrl }) {
+export function PlaceSources({ attributions = [], sourceUrl, linkLabel = 'Ссылка на место' }) {
   const link = safeLink(sourceUrl);
   if (!link && !attributions.length) return null;
   return <div className="place-sources small">
-    {link && <a href={link} target="_blank" rel="noopener noreferrer">Ссылка на место</a>}
+    {link && <a href={link} target="_blank" rel="noopener noreferrer">{linkLabel}</a>}
     {!!attributions.length && <div>Источники: {attributions.map((item, index) => {
       const href = safeLink(item.url);
       return <span key={index}>{index > 0 && ', '}{href ? <a href={href} target="_blank" rel="noopener noreferrer">{item.name}</a> : item.name}</span>;
@@ -25,7 +25,9 @@ export function PlaceSources({ attributions = [], sourceUrl }) {
 export default function PlacesDialog({ tripId, mode, onClose, onSaved }) {
   const [city, setCity] = useState('');
   const [category, setCategory] = useState('sights');
-  const [categories, setCategories] = useState([{ code: 'sights', name: 'Достопримечательности' }]);
+  const [categories, setCategories] = useState([]);
+  const [categoryLoading, setCategoryLoading] = useState(mode === 'search');
+  const [categoryRetry, setCategoryRetry] = useState(0);
   const [categoryError, setCategoryError] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
   const [candidates, setCandidates] = useState(null);
@@ -40,14 +42,18 @@ export default function PlacesDialog({ tripId, mode, onClose, onSaved }) {
   useEffect(() => {
     if (mode !== 'search') return;
     let active = true;
+    setCategoryLoading(true);
+    setCategoryError('');
     api.getPlaceCategories(tripId).then(items => {
-      if (active && items.length) {
+      if (!items.length) throw new Error('Категории не найдены.');
+      if (active) {
         setCategories(items);
         setCategory(current => items.some(item => item.code === current) ? current : items[0].code);
       }
-    }).catch(e => { if (active) setCategoryError(e.message); });
+    }).catch(e => { if (active) setCategoryError(e.message); })
+      .finally(() => { if (active) setCategoryLoading(false); });
     return () => { active = false; };
-  }, [tripId, mode]);
+  }, [tripId, mode, categoryRetry]);
 
   async function run(action) {
     if (inFlight.current) return;
@@ -103,13 +109,13 @@ export default function PlacesDialog({ tripId, mode, onClose, onSaved }) {
     if (saveState) return;
     return run(async () => {
       const body = sightPayload(preview, fields);
-      try { await api.createSight(tripId, body); }
+      try { await api.createActivity(tripId, body); }
       catch (e) {
         if (!e.status || e.status >= 500) setSaveState('uncertain');
         throw e;
       }
       setSaveState('saved');
-      await onSaved();
+      await onSaved('Место добавлено в план поездки.');
     });
   }
 
@@ -120,7 +126,7 @@ export default function PlacesDialog({ tripId, mode, onClose, onSaved }) {
     <h1>{preview ? 'Добавить место' : mode === 'search' ? 'Поиск мест' : 'Импорт по ссылке'}</h1>
     {saveState ? <div className="places-fields">
       <p>{saveState === 'saved' ? 'Место сохранено. Обновите план, если он ещё не загрузился.' : 'Не удалось подтвердить результат сохранения. Проверьте план перед повторным добавлением, чтобы не создать дубликат.'}</p>
-      <Button disabled={busy} onClick={() => run(onSaved)}>Обновить план поездки</Button>
+      <Button disabled={busy} onClick={() => run(() => onSaved(saveState === 'saved' ? 'Место добавлено в план поездки.' : ''))}>Обновить план поездки</Button>
     </div> : preview ? <form className="places-fields" onSubmit={save}>
       <Field label="Название"><input className="native-input" required maxLength={100} value={fields.title} onChange={e => updateField('title', e.target.value)} disabled={busy}/></Field>
       <Field label="Адрес / место"><input className="native-input" required maxLength={255} value={fields.location} placeholder="Укажите адрес или место" onChange={e => updateField('location', e.target.value)} disabled={busy}/></Field>
@@ -133,9 +139,9 @@ export default function PlacesDialog({ tripId, mode, onClose, onSaved }) {
     </form> : mode === 'search' ? <>
       <form className="places-fields" onSubmit={e => {e.preventDefault(); search({ city: city.trim(), category });}}>
         <Field label="Город"><input className="native-input" required maxLength={200} value={city} placeholder="Например, Казань" disabled={busy} onChange={e => {setCity(e.target.value); clearSearch();}}/></Field>
-        <Field label="Категория"><select className="native-input" value={category} disabled={busy} onChange={e => {setCategory(e.target.value); clearSearch();}}>{categories.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></Field>
-        {categoryError && <p className="small muted">Не удалось загрузить категории: {categoryError}</p>}
-        <div className="places-actions"><Button variant="secondary" disabled={busy || !city.trim()} onClick={findCities}>Уточнить город</Button><Button type="submit" disabled={busy || !city.trim()}>{busy ? 'Загрузка…' : 'Найти места'}</Button></div>
+        <Field label="Категория"><select className="native-input" value={category} disabled={busy || categoryLoading || !categories.length} onChange={e => {setCategory(e.target.value); clearSearch();}}>{!categories.length && <option value="sights">{categoryLoading ? 'Загрузка…' : 'Нет категорий'}</option>}{categories.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></Field>
+        {categoryError && <div><p className="form-error" role="alert">Не удалось загрузить категории: {categoryError}</p><Button variant="secondary" disabled={categoryLoading} onClick={() => setCategoryRetry(value => value + 1)}>Повторить</Button></div>}
+        <div className="places-actions"><Button variant="secondary" disabled={busy || categoryLoading || !categories.length || !city.trim()} onClick={findCities}>Уточнить город</Button><Button type="submit" disabled={busy || categoryLoading || !categories.length || !city.trim()}>{busy ? 'Загрузка…' : 'Найти места'}</Button></div>
       </form>
       {candidates && <div className="places-fields"><h3>Выберите город</h3>{candidates.cities.map(item => <Button key={item.sourceId} variant="secondary" disabled={busy} onClick={() => search({ ...candidates.query, cityId: item.sourceId })}>{item.displayName || item.name}</Button>)}{!candidates.cities.length && <p className="empty">Города не найдены.</p>}<PlaceSources attributions={candidates.attributions}/></div>}
       {results && <div className="places-fields"><h3>{results.city.displayName || results.city.name}</h3><PlaceSources attributions={results.attributions}/>{results.places.map((place, index) => <article className="place-result" key={index}><h3>{place.name || 'Место без названия'}</h3><p className="small">{place.address || 'Адрес не указан'}</p>{place.description && <p className="small">{place.description}</p>}<PlaceSources sourceUrl={place.sourceUrl}/><Button disabled={busy} onClick={() => choosePlace(place, results.attributions)}>Выбрать</Button></article>)}{!results.places.length && <p className="empty">Места не найдены.</p>}</div>}
@@ -143,6 +149,7 @@ export default function PlacesDialog({ tripId, mode, onClose, onSaved }) {
       <Field label="Ссылка на статью Википедии"><input className="native-input" type="url" required maxLength={2048} value={sourceUrl} placeholder="https://ru.wikipedia.org/…" disabled={busy} onChange={e => setSourceUrl(e.target.value)}/></Field>
       <Button type="submit" disabled={busy || !sourceUrl.trim()}>{busy ? 'Загрузка…' : 'Предпросмотр'}</Button>
     </form>}
+    {busy && <p className="small muted" role="status">Загрузка…</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <div className="modal-actions"><Button variant="secondary" disabled={busy} onClick={close}>Закрыть</Button></div>
   </Modal>;

@@ -68,3 +68,5 @@
 .ocr-progress { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .file-button[aria-disabled="true"] { opacity: .6; cursor: default; }
 .file-button input:disabled { cursor: default; }
+.ocr-currency-note { display: grid; gap: 8px; padding: 12px 16px; border-radius: 12px; background: var(--surface); }
+.ocr-currency-note .button { justify-self: start; }

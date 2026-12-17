@@ -1,3 +1,5 @@
+import { flightQuery } from './flights.js';
+
 const SESSION_KEY = 'ttravel-api-session-v1';
 
 function readSession() {
@@ -69,7 +71,9 @@ export function receiptSuggestions(result) {
   }
   const amount = result?.suggestedAmount;
   if (typeof amount === 'number' && Number.isFinite(amount) && amount >= 0.01 && Number.isSafeInteger(Math.round(amount * 100))) {
-    suggestions.amount = amount.toFixed(2);
+    const currency = /^[A-Z]{3}$/.test(result.currency ?? '') ? result.currency : null;
+    if (currency === 'RUB') suggestions.amount = amount.toFixed(2);
+    else suggestions.amountSuggestion = { amount: amount.toFixed(2), currency };
   }
   const category = String(result?.suggestedCategory).toLowerCase();
   if (Object.hasOwn(categories, category)) suggestions.category = categories[category];
@@ -83,8 +87,8 @@ function tripPath(id) {
 
 function activityDetails(activity) {
   return {
-    id: String(activity.activityId), title: activity.title,
-    category: activity.type === 'Sight' ? 'leisure' : categoryOf(activity.type),
+    id: String(activity.activityId), title: activity.title, type: activity.type,
+    category: activity.type === 'Flight' ? 'transport' : activity.type === 'Sight' ? 'leisure' : categoryOf(activity.type),
     date: activity.scheduledAt ? new Date(activity.scheduledAt).toLocaleDateString('ru-RU') : 'Без даты',
     time: activity.scheduledAt ? new Date(activity.scheduledAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '',
     description: [activity.description, activity.location].filter(Boolean).join(' · '),
@@ -294,6 +298,11 @@ export const api = {
       settling.delete(storageKey);
     }
   },
+  async searchFlights(id, query) {
+    const result = await request(`${tripPath(id)}/flights/search?${placeQuery(flightQuery(query))}`);
+    if (!Array.isArray(result?.flights)) throw new Error('Сервис авиапоиска вернул некорректные данные.');
+    return result;
+  },
   async getActivities(id) {
     const result = await request(`${tripPath(id)}/activities`);
     return result.activities.map(activityDetails);
@@ -311,7 +320,7 @@ export const api = {
   async previewPlace(id, sourceUrl) {
     return request(`${tripPath(id)}/places/import`, { method: 'POST', body: { sourceUrl } });
   },
-  async createSight(id, body) {
+  async createActivity(id, body) {
     return request(`${tripPath(id)}/activities`, { method: 'POST', body });
   },
   async recognizeReceipt(id, file, { signal } = {}) {

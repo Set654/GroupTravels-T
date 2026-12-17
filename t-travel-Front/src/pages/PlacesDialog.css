@@ -7,3 +7,5 @@
 .place-sources a { color: var(--blue); text-decoration: underline; }
 .timeline-card .place-sources { margin-top: 8px; }
 .timeline-card > div { min-width: 0; overflow-wrap: anywhere; }
+.flight-route-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.flight-result-heading { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }

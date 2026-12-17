@@ -18,6 +18,7 @@ export default function AddExpensePage({ trip, user, onClose, onSaved }) {
   const [receiptName, setReceiptName] = useState('');
   const [recognizing, setRecognizing] = useState(false);
   const [ocrMessage, setOcrMessage] = useState('');
+  const [amountSuggestion, setAmountSuggestion] = useState(null);
   const [ocrError, setOcrError] = useState('');
   const recognition = useRef(null);
   useEffect(() => () => {
@@ -59,7 +60,8 @@ export default function AddExpensePage({ trip, user, onClose, onSaved }) {
       const result = await api.recognizeReceipt(trip.id, file, { signal: controller.signal });
       if (recognition.current !== controller) return;
       if (result.title !== undefined) setTitle(result.title);
-      if (result.amount !== undefined) setAmount(result.amount);
+      setAmount(result.amount ?? '');
+      setAmountSuggestion(result.amountSuggestion ?? null);
       if (result.category !== undefined) setCategory(result.category);
       setOcrMessage(Object.keys(result).length ? 'Проверьте распознанные данные и заполните недостающие поля.' : 'Данные не распознаны. Заполните расход вручную.');
     } catch (e) {
@@ -105,6 +107,13 @@ export default function AddExpensePage({ trip, user, onClose, onSaved }) {
     <div className="expense-modal-heading"><h1>Добавить расход</h1><label className="button primary file-button" aria-disabled={recognizing || busy || saved || uncertain}>{recognizing ? 'Распознаём…' : 'Распознать чек'}<input type="file" aria-label="Распознать чек" accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={recognizing || busy || saved || uncertain} onChange={recognize}/></label></div><p className="expense-trip-name">{trip.name}</p>
     <fieldset className="expense-form-fields ocr-fields" disabled={recognizing || busy || saved || uncertain}><div className="expense-form-columns"><Field label="Название"><TextInput value={title} onChange={setTitle} placeholder="Например, ужин" required maxLength={70}/></Field><Field label="Категория"><select className="native-input" value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field></div>
     <Field label="Сумма расхода"><div className="expense-form-columns"><input className="native-input" type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="600" min="0.01" step="0.01" required/><input className="native-input" value="₽ RUB" disabled/></div></Field>
+    {amountSuggestion && <div className="ocr-currency-note" role="status">
+      <p>Распознано: {amountSuggestion.amount} {amountSuggestion.currency || '(валюта неизвестна)'}</p>
+      {amountSuggestion.currency ? <p className="small">Введите сумму в рублях вручную. Конвертация не выполняется автоматически.</p> : <>
+        <p className="small">Подтвердите, что сумма указана в рублях, или введите сумму в рублях вручную.</p>
+        <Button variant="secondary" onClick={() => {setAmount(amountSuggestion.amount); setAmountSuggestion(null);}}>Подтвердить сумму в рублях</Button>
+      </>}
+    </div>}
     <Field label="Кто платил"><select className="native-input" value={payer ?? ""} onChange={e=>setPayer(Number(e.target.value))}>{members.map(member => <option key={member.memberId} value={member.memberId}>{member.userId === user.userId ? 'Вы' : member.displayName}</option>)}</select></Field>
     </fieldset>
     <div className="split-heading"><div><strong>За кого</strong><p className="small">Как распределить сумму?</p></div><Tabs className="split-tabs" items={splitTabs} value={split} onChange={setSplit}/></div>

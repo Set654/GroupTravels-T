@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { api, sightPayload, receiptSuggestions } from '../src/api/api.js';
+import { flightQuery, flightLabels, flightPayload } from '../src/api/flights.js';
 
 const storage = new Map();
 globalThis.sessionStorage = {
@@ -39,17 +40,28 @@ let html = false;
 let offline = false;
 const calls = [];
 const placeCity = { sourceId: 'city.42', name: 'Казань', displayName: 'Казань, Татарстан, Россия', countryCode: 'ru' };
+const otherCity = { ...placeCity, sourceId: 'city.43', displayName: 'Казань, другой регион' };
 const place = { source: 'geoapify', sourceId: 'place.1', name: 'Кремль', address: null, description: 'Музей', sourceUrl: null };
 const importedPlace = { ...place, source: 'wikipedia', sourceUrl: 'https://ru.wikipedia.org/wiki/Казань' };
 const attributions = [{ name: 'Geoapify', url: 'https://www.geoapify.com/' }, { name: 'OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' }];
 const importAttributions = [{ name: 'Wikipedia', url: 'https://ru.wikipedia.org/' }];
 const activityCalls = [];
 let placesUnavailable = false;
+let placesEmpty = false;
+let flightMode = 'success';
+const flightDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+const flight = {
+  origin: 'MOW', destination: 'LED', departureDate: flightDate,
+  departureAt: flightDate + 'T09:30:00Z', airline: 'SU', flightNumber: '123',
+  price: 5200.5, currency: 'RUB', transfers: 0, durationMinutes: 90,
+  bookingUrl: 'https://www.aviasales.ru/search/MOW2012LED1',
+};
+const flightWithoutTime = { ...flight, departureAt: null, airline: null, flightNumber: null, transfers: null, durationMinutes: null, bookingUrl: null };
 const settlementCalls = [];
 const expenseCalls = [];
 const ocrCalls = [];
 let ocrMode = 'success';
-let ocrResponse = { suggestedAmount: 3450, suggestedTitle: 'Ресторан', suggestedCategory: 'Food' };
+let ocrResponse = { suggestedAmount: 3450, suggestedTitle: 'Ресторан', suggestedCategory: 'Food', currency: 'RUB' };
 let settleMode = 'success';
 let expenseMode = 'success';
 const confirmed = new Map();
@@ -105,6 +117,14 @@ globalThis.fetch = async (path, options) => {
     assert.deepEqual(JSON.parse(options.body), { virtualName: 'Друг' });
     return json({ memberId: 12, virtualName: 'Друг', status: 'Accepted' }, 201);
   }
+  if (path.startsWith('/api/trips/42/flights/search?')) {
+    assert.equal(options.method, 'GET');
+    const params = new URL(path, 'https://test.local').searchParams;
+    assert.deepEqual(Object.fromEntries(params), { origin: 'MOW', destination: 'LED', departureDate: flightDate });
+    if (flightMode === 'unavailable') return json({ code: 'FLIGHT_SERVICE_UNAVAILABLE', title: 'Сервис авиапоиска временно недоступен.' }, 503);
+    return json({ tripId: 42, source: 'Aviasales', dataType: 'cached_offers', currency: 'RUB',
+      flights: flightMode === 'empty' ? [] : [flight, flightWithoutTime] });
+  }
   if (path.startsWith('/api/trips/42/places/')) {
     if (placesUnavailable) return json({ code: 'PLACE_SERVICE_UNAVAILABLE', title: 'Сервис мест временно недоступен.' }, 503);
     const url = new URL(path, 'https://test.local');
@@ -120,9 +140,9 @@ globalThis.fetch = async (path, options) => {
       assert.equal(params.get('city'), 'Казань');
       assert.equal(params.get('category'), 'sights');
       assert.equal(params.has('countryCode'), false);
-      if (!params.has('cityId')) return json({ code: 'CITY_SELECTION_REQUIRED', candidates: [placeCity] }, 409);
+      if (!params.has('cityId')) return json({ code: 'CITY_SELECTION_REQUIRED', candidates: [otherCity, placeCity] }, 409);
       assert.equal(params.get('cityId'), placeCity.sourceId);
-      return json({ source: 'geoapify', city: placeCity, places: [place], attributions });
+      return json({ source: 'geoapify', city: placeCity, places: placesEmpty ? [] : [place], attributions });
     }
     if (url.pathname.endsWith('/import')) {
       assert.equal(options.method, 'POST');
@@ -135,7 +155,7 @@ globalThis.fetch = async (path, options) => {
     activityCalls.push(body);
     const activityId = activityCalls.length;
     responses[path].activities.push({ activityId, tripId: 42, ...body });
-    return json({ activityId, tripId: 42, type: 'Sight' }, 201);
+    return json({ activityId, tripId: 42, type: body.type }, 201);
   }
   if (path === '/api/expenses/recognize?tripId=42') {
     assert.equal(options.method, 'POST');
@@ -253,6 +273,14 @@ assert.equal(ocrCalls[0].name, 'receipt.jpg');
 assert.equal(ocrCalls[0].type, 'image/jpeg');
 assert.deepEqual(new Uint8Array(await ocrCalls[0].arrayBuffer()), new Uint8Array(await receiptFile.arrayBuffer()));
 assert.equal(expenseCalls.length, 3);
+const recognized = { suggestedAmount: 12.34, suggestedTitle: 'Чек', suggestedCategory: 'Other' };
+for (const currency of ['EUR', 'USD', null, undefined]) {
+  ocrResponse = { ...recognized, currency };
+  const suggestion = await api.recognizeReceipt(42, receiptFile);
+  assert.deepEqual(suggestion, { title: 'Чек', category: 'other', amountSuggestion: { amount: '12.34', currency: currency ?? null } });
+  assert.equal('amount' in suggestion, false);
+}
+assert.equal(expenseCalls.length, 3);
 ocrResponse = { suggestedAmount: null, suggestedTitle: null, suggestedCategory: 'Transport' };
 assert.deepEqual(await api.recognizeReceipt(42, new File(['png'], 'receipt.png', { type: 'image/png' })), { category: 'transport' });
 assert.deepEqual(receiptSuggestions({ suggestedAmount: null, suggestedTitle: null, suggestedCategory: null }), {});
@@ -350,8 +378,8 @@ await assert.rejects(api.searchPlaces(42, query), e => {
   candidates = e.candidates;
   return e.status === 409 && e.code === 'CITY_SELECTION_REQUIRED';
 });
-assert.deepEqual(candidates, [placeCity]);
-const found = await api.searchPlaces(42, { ...query, cityId: candidates[0].sourceId });
+assert.deepEqual(candidates, [otherCity, placeCity]);
+const found = await api.searchPlaces(42, { ...query, cityId: candidates[1].sourceId });
 assert.deepEqual(found.places, [place]);
 assert.deepEqual(found.attributions, attributions);
 const imported = await api.previewPlace(42, importedPlace.sourceUrl);
@@ -366,13 +394,13 @@ assert.throws(() => sightPayload({ place }, { ...fields, location: 'Адрес' 
 const body = sightPayload(preview, { ...fields, location: 'Казань, Кремль' });
 assert.equal(body.attributions, found.attributions);
 assert.deepEqual(body, { type: 'Sight', title: 'Кремль', location: 'Казань, Кремль', description: 'Музей', sourceUrl: null, scheduledAt: null, attributions });
-assert.deepEqual(await api.createSight(42, body), { activityId: 1, tripId: 42, type: 'Sight' });
+assert.deepEqual(await api.createActivity(42, body), { activityId: 1, tripId: 42, type: 'Sight' });
 assert.deepEqual(activityCalls[0], body);
 const importBody = sightPayload(imported, { ...fields, location: 'Казань', scheduledAt: '2026-12-20T12:30' });
 assert.equal(importBody.scheduledAt, new Date('2026-12-20T12:30').toISOString());
 assert.equal(importBody.sourceUrl, importedPlace.sourceUrl);
 assert.deepEqual(importBody.attributions, importAttributions);
-await api.createSight(42, importBody);
+await api.createActivity(42, importBody);
 const reopened = await api.getTrip(42);
 assert.deepEqual(reopened.details, await api.getActivities(42));
 assert.deepEqual(reopened.details[0].attributions, attributions);
@@ -384,6 +412,54 @@ placesUnavailable = true;
 await assert.rejects(api.searchPlaces(42, query), e => e.status === 503 && e.code === 'PLACE_SERVICE_UNAVAILABLE');
 placesUnavailable = false;
 assert.equal(activityCalls.length, 2);
+placesEmpty = true;
+assert.deepEqual((await api.searchPlaces(42, { ...query, cityId: placeCity.sourceId })).places, []);
+placesEmpty = false;
+
+const flightSearch = { origin: 'mow', destination: 'led', departureDate: flightDate };
+assert.deepEqual(flightQuery(flightSearch), { origin: 'MOW', destination: 'LED', departureDate: flightDate });
+const beforeInvalidFlights = calls.length;
+await assert.rejects(api.searchFlights(42, { ...flightSearch, origin: 'Москва' }), /IATA/);
+await assert.rejects(api.searchFlights(42, { ...flightSearch, destination: 'MOW' }), /различаться/);
+await assert.rejects(api.searchFlights(42, { ...flightSearch, departureDate: '2000-01-01' }), /дату/);
+assert.throws(() => flightQuery({ ...flightSearch, departureDate: '2030-02-31' }, '2026-01-01'), /дату/);
+assert.equal(calls.length, beforeInvalidFlights);
+const flightResults = await api.searchFlights(42, flightSearch);
+assert.deepEqual(flightResults.flights, [flight, flightWithoutTime]);
+assert.equal(activityCalls.length, 2); // Searching does not save anything.
+assert.equal(flightLabels(flightWithoutTime).time, 'Время не указано');
+assert.equal(flightLabels(flightWithoutTime).airline, 'Не указана');
+assert.equal(flightLabels(flightWithoutTime).transfers, 'Не указаны');
+const flightBody = flightPayload(flight);
+assert.equal(flightBody.type, 'Flight');
+assert.equal(flightBody.title, 'Рейс MOW → LED');
+assert.equal(flightBody.location, 'MOW → LED');
+assert.equal(flightBody.scheduledAt, flightDate + 'T09:30:00.000Z');
+assert.equal(flightBody.sourceUrl, flight.bookingUrl);
+assert.match(flightBody.description, /09:30 UTC/);
+assert.match(flightBody.description, /SU · 123/);
+assert.match(flightBody.description, /RUB/);
+assert.match(flightBody.description, /Без пересадок/);
+assert.equal(flightPayload(flightWithoutTime).scheduledAt, null);
+assert.equal(flightPayload(flightWithoutTime).sourceUrl, null);
+assert.ok(flightPayload({ ...flight, airline: 'X'.repeat(1000) }).description.length <= 500);
+assert.match(flightPayload({ ...flight, departureAt: '2026-01-01T22:00:00Z' }).description, /01\.01\.2026 22:00 UTC/);
+assert.ok(flightPayload(flightWithoutTime).description.includes(flightLabels(flightWithoutTime).date));
+assert.deepEqual(await api.createActivity(42, flightBody), { activityId: 3, tripId: 42, type: 'Flight' });
+assert.deepEqual(activityCalls[2], flightBody);
+assert.equal(expenseCalls.length, 4); // A saved flight is not an expense.
+const afterReload = await reloaded.getTrip(42);
+const savedFlight = afterReload.details.find(item => item.type === 'Flight');
+assert.equal(savedFlight.title, flightBody.title);
+assert.equal(savedFlight.category, 'transport');
+assert.equal(savedFlight.sourceUrl, flight.bookingUrl);
+assert.ok(savedFlight.description.includes(flightBody.description));
+assert.deepEqual(afterReload.details, await reloaded.getActivities(42));
+flightMode = 'empty';
+assert.deepEqual((await api.searchFlights(42, flightSearch)).flights, []);
+flightMode = 'unavailable';
+await assert.rejects(api.searchFlights(42, flightSearch), e => e.status === 503 && e.code === 'FLIGHT_SERVICE_UNAVAILABLE');
+assert.equal(activityCalls.length, 3);
 emptyTrips = true;
 assert.deepEqual(await api.getTrips(), []);
 emptyTrips = false;
