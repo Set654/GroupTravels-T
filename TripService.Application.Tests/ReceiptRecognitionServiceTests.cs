@@ -19,12 +19,12 @@ public sealed class ReceiptRecognitionServiceTests
     }
 
     [Fact]
-    public async Task ValidRubReceipt_ProducesThreePublicFields()
+    public async Task ValidRubReceipt_ProducesFourPublicFields()
     {
         var client = new Client(new(3450.00m, " Кафе ", "Food", "RUB"));
         var service = new ReceiptRecognitionService(new Trips(true), client);
         using var image = Jpeg();
-        Assert.Equal(new ReceiptSuggestion(3450m, "Кафе", "Food"), await service.RecognizeAsync(1, 3, image, default));
+        Assert.Equal(new ReceiptSuggestion(3450m, "Кафе", "Food", "RUB"), await service.RecognizeAsync(1, 3, image, default));
         Assert.Equal("image/jpeg", client.MediaType);
         Assert.Equal(1, client.Calls);
     }
@@ -35,7 +35,7 @@ public sealed class ReceiptRecognitionServiceTests
         var client = new Client(new(null, "Магазин", "Other", null));
         var service = new ReceiptRecognitionService(new Trips(true), client);
         using var image = Png();
-        Assert.Equal(new ReceiptSuggestion(null, "Магазин", "Other"), await service.RecognizeAsync(1, 3, image, default));
+        Assert.Equal(new ReceiptSuggestion(null, "Магазин", "Other", null), await service.RecognizeAsync(1, 3, image, default));
         Assert.Equal("image/png", client.MediaType);
     }
 
@@ -44,7 +44,22 @@ public sealed class ReceiptRecognitionServiceTests
     {
         var service = new ReceiptRecognitionService(new Trips(true), new Client(new(174m, null, "Other", "RUB")));
         using var image = Jpeg();
-        Assert.Equal(new ReceiptSuggestion(174m, null, "Other"), await service.RecognizeAsync(1, 3, image, default));
+        Assert.Equal(new ReceiptSuggestion(174m, null, "Other", "RUB"), await service.RecognizeAsync(1, 3, image, default));
+    }
+
+    [Theory]
+    [InlineData("413.70", "Кафе", null)]
+    [InlineData("12.50", "Кафе", "USD")]
+    [InlineData("12.50", null, "EUR")]
+    [InlineData("413.70", null, null)]
+    [InlineData(null, "Магазин", "USD")]
+    public async Task ValidCurrencyAndAmountCombinations_ArePreserved(string? amount, string? title, string? currency)
+    {
+        decimal? value = amount is null ? null : decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture);
+        var service = new ReceiptRecognitionService(new Trips(true), new Client(new(value, title, "Food", currency)));
+        using var image = Jpeg();
+        Assert.Equal(new ReceiptSuggestion(value, title, "Food", currency),
+            await service.RecognizeAsync(1, 3, image, default));
     }
 
     [Theory]
@@ -52,11 +67,21 @@ public sealed class ReceiptRecognitionServiceTests
     [InlineData("-1", "Кафе", "Food", "RUB")]
     [InlineData("1.001", "Кафе", "Food", "RUB")]
     [InlineData("10000000000000000", "Кафе", "Food", "RUB")]
-    [InlineData("10", "Кафе", "Food", null)]
-    [InlineData("10", "Кафе", "Food", "USD")]
+    [InlineData("10", "Кафе", "Food", "")]
+    [InlineData("10", "Кафе", "Food", "usd")]
+    [InlineData("10", "Кафе", "Food", "US")]
+    [InlineData("10", "Кафе", "Food", "USDD")]
+    [InlineData("10", "Кафе", "Food", "U1D")]
+    [InlineData("10", "Кафе", "Food", "U D")]
+    [InlineData("10", "Кафе", "Food", "РУБ")]
     [InlineData("10", "Кафе", "food", "RUB")]
     [InlineData("10", "Кафе", null, "RUB")]
     [InlineData(null, null, "Other", null)]
+    [InlineData(null, null, "Food", null)]
+    [InlineData(null, null, "Transport", "USD")]
+    [InlineData(null, null, "House", "RUB")]
+    [InlineData(null, null, "Leisure", "EUR")]
+    [InlineData(null, "  ", "Food", "RUB")]
     public async Task InvalidUpstreamData_IsRejected(string? amount, string? title, string? category, string? currency)
     {
         decimal? value = amount is null ? null : decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture);
@@ -65,6 +90,17 @@ public sealed class ReceiptRecognitionServiceTests
         var error = await Assert.ThrowsAsync<ReceiptRecognitionException>(() => service.RecognizeAsync(1, 3, image, default));
         Assert.Equal(502, error.StatusCode);
         Assert.Equal("OCR_SERVICE_ERROR", error.ErrorCode);
+    }
+
+    [Fact]
+    public void PublicSuggestion_SerializesUnknownCurrencyExplicitly()
+    {
+        var suggestion = new ReceiptSuggestion(413.70m, "Кафе", "Food", null);
+        var json = System.Text.Json.JsonSerializer.Serialize(suggestion,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        Assert.Equal(413.70m, document.RootElement.GetProperty("suggestedAmount").GetDecimal());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, document.RootElement.GetProperty("currency").ValueKind);
     }
 
     [Fact]

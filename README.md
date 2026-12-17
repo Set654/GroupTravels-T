@@ -267,4 +267,4 @@ After preview, send `POST /api/trips/{tripId}/activities` with `type: "Sight"`, 
 
 ## Receipt recognition (OCR)
 
-See [public OCR API and test instructions](docs/OCR/PUBLIC_API.md) and the agreed [internal contract](docs/OCR/INTEGRATION.md). The C# adapter supports the target contract; the Python HTTP service is not yet available. No receipt image or expense is persisted by recognition.
+See [public OCR API and test instructions](docs/OCR/PUBLIC_API.md) and the agreed [internal contract](docs/OCR/INTEGRATION.md). The C# adapter targets OCR v1.1 from Python branch `OCR-service` (commit `bd0d5f1`). Joint live verification remains required. No receipt image or expense is persisted by recognition.
