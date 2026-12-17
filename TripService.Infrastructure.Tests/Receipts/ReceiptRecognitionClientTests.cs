@@ -44,6 +44,19 @@ public sealed class ReceiptRecognitionClientTests
     }
 
     [Theory]
+    [InlineData("413.70", "null", null)]
+    [InlineData("12.50", "\"USD\"", "USD")]
+    public async Task AmountWithUnknownOrForeignCurrency_IsDeserialized(string amount, string currencyJson, string? currency)
+    {
+        string body = $$"""{"suggestedAmount":{{amount}},"suggestedTitle":null,"suggestedCategory":"Food","currency":{{currencyJson}}}""";
+        using var http = Http((_, _) => Task.FromResult(Json(200, body)));
+        using var image = Image();
+        decimal value = decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(new OcrResult(value, null, "Food", currency),
+            await Client(http).RecognizeAsync(image, "image/jpeg", default));
+    }
+
+    [Theory]
     [InlineData("{}")]
     [InlineData("""{"suggestedAmount":null,"suggestedTitle":"x","suggestedCategory":"Other"}""")]
     [InlineData("""{"suggestedTitle":"x","suggestedCategory":"Other","currency":null}""")]

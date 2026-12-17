@@ -67,7 +67,6 @@ public sealed class ReceiptRecognitionClient(HttpClient http, IOptions<PythonOcr
         (400, "INVALID_RECEIPT_FILE") => new(400, code, "Не удалось прочитать изображение чека."),
         (413, "RECEIPT_TOO_LARGE") => new(413, code, "Изображение чека превышает допустимые ограничения."),
         (415, "UNSUPPORTED_RECEIPT_TYPE") => new(415, code, "Поддерживаются только JPEG и PNG."),
-        (422, "OCR_UNSUPPORTED_CURRENCY") => ReceiptRecognitionException.UpstreamFailure("Поддерживаются только чеки в рублях. Введите данные вручную."),
         (422, "RECEIPT_NOT_RECOGNIZED") => ReceiptRecognitionException.UpstreamFailure(),
         (503, "OCR_SERVICE_UNAVAILABLE") => ReceiptRecognitionException.UpstreamFailure("Сервис распознавания временно недоступен. Введите данные вручную."),
         (504, "OCR_TIMEOUT") => ReceiptRecognitionException.UpstreamFailure("Сервис распознавания не ответил вовремя. Введите данные вручную."),

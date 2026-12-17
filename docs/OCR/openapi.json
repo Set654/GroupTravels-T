@@ -2,15 +2,15 @@
   "openapi": "3.1.0",
   "info": {
     "title": "T-Travel OCR Internal API",
-    "version": "1.0.0",
-    "description": "Agreed OCR API v1. Python implementation uses ProxyAPI. The user reviews and confirms the expense draft."
+    "version": "1.1.0",
+    "description": "OCR API v1.1: amount is independent of currency, as requested by the service owner. C# validation must be updated before deployment. Python uses ProxyAPI. The user reviews and confirms the expense draft."
   },
   "paths": {
     "/internal/ocr/recognize": {
       "post": {
         "operationId": "recognizeReceipt",
         "summary": "Распознать один печатный чек на русском или английском",
-        "description": "Один JPEG/PNG до 10 485 760 байт включительно, до 20 000 000 пикселей и до 10 000 пикселей по каждой стороне включительно. Изображение должно успешно декодироваться. Распознавание выполняется по одному запросу без очереди; занятость возвращает 503. Внутренний таймаут Python — 50 секунд, общий таймаут клиента C# — 60 секунд. Результат не создаёт расход. Пока валюта неизвестна, suggestedAmount равен null; распознанная валюта кроме RUB возвращает 422 OCR_UNSUPPORTED_CURRENCY.",
+        "description": "Один JPEG/PNG до 10 485 760 байт включительно, до 20 000 000 пикселей и до 10 000 пикселей по каждой стороне включительно. Изображение должно успешно декодироваться. Распознавание выполняется по одному запросу без очереди; занятость возвращает 503. Внутренний таймаут Python — 50 секунд, общий таймаут клиента C# — 60 секунд. Результат не создаёт расход. Читаемая итоговая сумма возвращается независимо от валюты. Неизвестная валюта — null; другая распознанная валюта сохраняется. Конвертации нет.",
         "security": [
           {
             "InternalApiKey": []
@@ -50,7 +50,7 @@
         },
         "responses": {
           "200": {
-            "description": "Черновик для предзаполнения формы. Все четыре ключа обязательны; неизвестная категория — Other. При currency = null поле suggestedAmount обязательно null. Дата и позиции в этот HTTP-контракт не входят.",
+            "description": "Черновик для предзаполнения формы. Все четыре ключа обязательны; неизвестная категория — Other. Сумма и валюта независимы: читаемая сумма возвращается и при currency = null. Дата и позиции в этот HTTP-контракт не входят.",
             "content": {
               "application/json": {
                 "schema": {
@@ -67,12 +67,21 @@
                     }
                   },
                   "unknownCurrency": {
-                    "summary": "Название известно, валюта и сумма не предзаполняются",
+                    "summary": "Итог прочитан, валюта неизвестна",
                     "value": {
-                      "suggestedAmount": null,
+                      "suggestedAmount": 737.0,
                       "suggestedTitle": "Магазин",
                       "suggestedCategory": "Other",
                       "currency": null
+                    }
+                  },
+                  "foreignCurrency": {
+                    "summary": "Сумма в иностранной валюте без конвертации",
+                    "value": {
+                      "suggestedAmount": 12.5,
+                      "suggestedTitle": "Shop",
+                      "suggestedCategory": "Other",
+                      "currency": "USD"
                     }
                   },
                   "unknownTitle": {
@@ -145,7 +154,7 @@
             }
           },
           "422": {
-            "description": "RECEIPT_NOT_RECOGNIZED — не удалось извлечь полезные данные. OCR_UNSUPPORTED_CURRENCY — распознана валюта кроме RUB. Различать по полю code.",
+            "description": "RECEIPT_NOT_RECOGNIZED — не удалось извлечь полезные данные или ответ модели некорректен. Неизвестная или иностранная валюта не вызывает ошибку.",
             "content": {
               "application/json": {
                 "schema": {
@@ -156,12 +165,6 @@
                     "value": {
                       "code": "RECEIPT_NOT_RECOGNIZED",
                       "message": "Не удалось распознать полезные данные чека."
-                    }
-                  },
-                  "unsupportedCurrency": {
-                    "value": {
-                      "code": "OCR_UNSUPPORTED_CURRENCY",
-                      "message": "В MVP поддерживаются только чеки в рублях."
                     }
                   }
                 }
@@ -231,7 +234,7 @@
                 "type": "null"
               }
             ],
-            "description": "Положительная сумма в RUB с точностью не более двух знаков после запятой либо null. JSON number, не строка. Если currency = null, сумма обязательно null. Для денежных вычислений и чтения на C# использовать decimal; наличие двух нулей в текстовой записи JSON не требуется."
+            "description": "Прочитанная итоговая сумма с точностью не более двух знаков после запятой независимо от валюты; null, если сумму не удалось прочитать. Положительный JSON number, не строка. Конвертации нет. Для денежных вычислений и чтения на C# использовать decimal; наличие двух нулей в текстовой записи JSON не требуется."
           },
           "suggestedTitle": {
             "anyOf": [
@@ -260,39 +263,15 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[A-Z]{3}$",
-                "enum": [
-                  "RUB"
-                ]
+                "pattern": "^[A-Z]{3}$"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "В успешном ответе RUB либо null. Распознанная другая валюта даёт 422 OCR_UNSUPPORTED_CURRENCY; конвертации нет."
+            "description": "Распознанный трёхбуквенный код валюты либо null, если валюта неизвестна. Не ограничен RUB. Не влияет на возврат суммы. Конвертации и подстановки RUB нет."
           }
-        },
-        "allOf": [
-          {
-            "if": {
-              "properties": {
-                "currency": {
-                  "type": "null"
-                }
-              },
-              "required": [
-                "currency"
-              ]
-            },
-            "then": {
-              "properties": {
-                "suggestedAmount": {
-                  "type": "null"
-                }
-              }
-            }
-          }
-        ]
+        }
       },
       "OcrError": {
         "type": "object",
@@ -310,7 +289,6 @@
               "RECEIPT_TOO_LARGE",
               "UNSUPPORTED_RECEIPT_TYPE",
               "RECEIPT_NOT_RECOGNIZED",
-              "OCR_UNSUPPORTED_CURRENCY",
               "OCR_SERVICE_UNAVAILABLE",
               "OCR_TIMEOUT"
             ]
