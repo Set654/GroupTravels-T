@@ -1,0 +1,22 @@
+name: ttravel-local-demo
+
+services:
+  db:
+    environment:
+      POSTGRES_DB: GroupTravels_Demo
+  migrate:
+    environment:
+      PGDATABASE: GroupTravels_Demo
+  api:
+    environment:
+      Demo__Enabled: "true"
+      ConnectionStrings__DefaultConnection: "Host=db;Database=GroupTravels_Demo;Username=ttravel"
+      Jwt__Issuer: TTravelDemo
+      Jwt__Audience: TTravelDemoApi
+      SmsPilot__ApiKey: ""
+      SmsRu__ApiId: ""
+    ports: !override
+      - "127.0.0.1:8180:8080"
+  web:
+    ports: !override
+      - "127.0.0.1:5180:80"

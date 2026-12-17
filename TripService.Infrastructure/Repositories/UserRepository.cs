@@ -115,7 +115,8 @@ public sealed class UserRepository : IUserRepository
                 UpdateProfileStatus.UserNotFound);
         }
 
-        user.Name = command.Name;
+        if (command.NameSpecified)
+            user.Name = command.Name;
         user.Email = command.Email;
         user.TbankPaymentUrl = command.TbankPaymentUrl;
         user.IsDarkTheme = command.IsDarkTheme;

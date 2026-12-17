@@ -9,6 +9,7 @@ public sealed class UserService
         => _users.GetByIdAsync(userId, ct);
 
     public async Task<UpdateProfileResult> UpdateAsync(int userId,
+        bool nameSpecified, string? name,
         bool emailSpecified, string? email, bool urlSpecified, string? url,
         bool? isDarkTheme, CancellationToken ct)
     {
@@ -17,12 +18,21 @@ public sealed class UserService
             return new UpdateProfileResult(UpdateProfileStatus.UserNotFound);
 
         var command = new UpdateProfileCommand(
-            current.Name,
+            nameSpecified ? ValidateName(name) : current.Name,
             emailSpecified ? ContactNormalizer.NormalizeEmail(email) : current.Email,
             urlSpecified ? ValidatePaymentUrl(url) : current.TbankPaymentUrl,
-            isDarkTheme ?? current.IsDarkTheme);
+            isDarkTheme ?? current.IsDarkTheme,
+            nameSpecified);
 
         return await _users.UpdateProfileAsync(userId, command, ct);
+    }
+
+    private static string ValidateName(string? value)
+    {
+        var name = value?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > 100 || name.Any(char.IsControl))
+            throw new ArgumentException("Введите имя длиной от 1 до 100 символов.");
+        return name;
     }
 
     private static string? ValidatePaymentUrl(string? value)

@@ -35,7 +35,7 @@ public sealed class UserController : ControllerBase
         if (!User.TryGetUserId(out int userId)) return Unauthorized();
         try
         {
-            var result = await _users.UpdateAsync(userId, request.EmailSpecified,
+            var result = await _users.UpdateAsync(userId, request.NameSpecified, request.Name, request.EmailSpecified,
                 request.Email, request.PaymentUrlSpecified, request.TbankPaymentUrl,
                 request.IsDarkTheme, ct);
             return result.Status switch

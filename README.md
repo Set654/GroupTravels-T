@@ -203,6 +203,20 @@ docker compose -f compose.yaml -f compose.web.yaml up --build -d
 
 Интерфейс доступен на `http://127.0.0.1:5173`, проверка прокси — на `/api/health/live`. Порт интерфейса можно задать через `TTRAVEL_WEB_PORT` в `.env`. Для запуска вместе с Python добавьте `-f compose.python.yaml` перед `-f compose.web.yaml` и заполните настройки из предыдущего раздела.
 
+### Локальная демонстрация без SMS
+
+Используйте рабочую копию фронтенда с поддержкой демовхода. Запустите отдельный проект Compose с базой `GroupTravels_Demo`.
+
+```powershell
+docker compose -f compose.yaml -f compose.python.yaml -f compose.ocr.yaml -f compose.web.yaml -f compose.demo.yaml up -d --build --wait
+```
+
+Откройте `http://127.0.0.1:5180` и выберите **«Войти как тестовый пользователь»**. Каждый вход создаёт отдельный профиль с примерами поездок и приглашением. В демонстрационной конфигурации ключи SMS отключены. Поиск и распознавание чеков продолжают обращаться к настроенным провайдерам.
+
+```powershell
+docker compose -f compose.yaml -f compose.python.yaml -f compose.ocr.yaml -f compose.web.yaml -f compose.demo.yaml down
+```
+
 Реализованные API-маршруты
 | Метод | Маршрут | Назначение |
 | GET | /api/health/live | Проверка работы сервера |
