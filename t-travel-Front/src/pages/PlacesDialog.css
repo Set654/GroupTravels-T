@@ -15,3 +15,5 @@
 .flight-city-options li { display: grid; gap: 2px; padding: 8px 12px; cursor: pointer; overflow-wrap: anywhere; }
 .flight-city-options li:hover, .flight-city-options li[aria-selected="true"] { background: var(--border); }
 .flight-city-dropdown > p { padding: 8px 12px; }
+
+.button.place-city-option { min-width: 0; white-space: normal; overflow-wrap: anywhere; }

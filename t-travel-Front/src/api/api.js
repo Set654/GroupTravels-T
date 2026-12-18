@@ -94,11 +94,13 @@ function tripPath(id) {
 }
 
 function activityDetails(activity) {
+  const scheduled = activity.scheduledAt ? new Date(activity.scheduledAt) : null;
+  const hasSchedule = scheduled && Number.isFinite(scheduled.getTime());
   return {
     id: String(activity.activityId), title: activity.title, type: activity.type,
     category: activity.type === 'Flight' ? 'transport' : activity.type === 'Sight' ? 'leisure' : categoryOf(activity.type),
-    date: activity.scheduledAt ? new Date(activity.scheduledAt).toLocaleDateString('ru-RU') : 'Без даты',
-    time: activity.scheduledAt ? new Date(activity.scheduledAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '',
+    date: hasSchedule ? scheduled.toLocaleDateString('ru-RU') : 'Без даты',
+    time: hasSchedule ? scheduled.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '',
     description: [activity.description, activity.location].filter(Boolean).join(' · '),
     sourceUrl: activity.sourceUrl ?? null,
     attributions: activity.attributions ?? [],

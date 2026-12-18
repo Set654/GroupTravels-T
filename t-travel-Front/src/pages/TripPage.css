@@ -18,40 +18,47 @@
 .trip-section-heading h2 { margin-bottom: 4px; }
 .trip-section-heading > .button { min-width: 170px; }
 .expense-list { display: grid; gap: 16px; margin-top: 24px; }
-.expense-row { display: flex; gap: 12px; align-items: center; min-height: 90px; }
+.expense-row { position: relative; z-index: 0; display: flex; gap: 12px; align-items: center; min-height: 90px; }
 .expense-icon { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; box-shadow: var(--card-shadow); }
 .expense-icon .icon { width: 40px; height: 40px; }
-.expense-card { background: white; box-shadow: var(--card-shadow); min-height: 90px; border-radius: 12px; display: flex; justify-content: space-between; gap: 20px; align-items: center; padding: 16px 20px; flex: 1; min-width: 0; }
+.expense-card { background: white; box-shadow: var(--card-shadow); min-height: 90px; border-radius: 12px; display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; padding: 16px 20px; flex: 1; min-width: 0; }
 .expense-main { min-width: 0; display: grid; gap: 8px; }
 .expense-main h3 { overflow-wrap: anywhere; }
 .expense-card strong, .debt-row strong, .history-card strong { white-space: nowrap; font-size: 20px; line-height: 1.3; }
-.expense-cost { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.expense-cost { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
 .expense-person { display: flex; align-items: center; gap: 8px; font-size: 16px; color: var(--muted); }
 .expense-person span:last-child { margin-left: 4px; }
 .receipt-button { display: inline-flex; align-items: center; gap: 4px; background: transparent; padding: 0; border: 0; justify-self: end; cursor: pointer; white-space: nowrap; }
 .receipt-preview { max-width: 100%; max-height: 60vh; display: block; margin: 16px auto; }
 .debt-total { text-align: right; }
 .debts-list { display: grid; gap: 16px; margin-top: 24px; }
-.debt-row { display: grid; grid-template-columns: 310px 1fr 140px 174px; gap: 24px; align-items: center; min-height: 64px; border-radius: 12px; background: white; box-shadow: var(--card-shadow); padding: 12px 20px 12px 12px; }
+.debt-row { position: relative; z-index: 0; display: grid; grid-template-columns: 310px minmax(0,1fr) 140px 190px; gap: 24px; align-items: center; min-height: 64px; border-radius: 12px; background: white; box-shadow: var(--card-shadow); padding: 12px 20px 12px 12px; }
 .debt-person { display: flex; gap: 12px; align-items: center; }
 .debt-person h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .debt-description { color: var(--muted); font-size: 16px; }
 .debt-row strong { text-align: right; }
-.debt-row .button { font-size: 14px; min-height: 32px; height: 32px; padding: 5px 12px; white-space: nowrap; }
+.debt-row .button { font-size: 14px; min-height: 32px; height: 32px; padding: 4px 10px; white-space: nowrap; }
 .debt-row .button:disabled { background: var(--surface); color: var(--muted); opacity: 1; }
-.timeline { margin-top: 24px; display: grid; gap: 16px; }
+.timeline { --timeline-time-width: 88px; margin-top: 24px; display: grid; gap: 16px; }
+.timeline > div { position: relative; z-index: 0; }
 .timeline-date { font-size: 16px; margin: 0 0 8px; font-weight: 400; }
-.timeline-row { display: grid; grid-template-columns: 47px 64px 1fr; column-gap: 12px; align-items: center; margin-left: 24px; position: relative; }
+.timeline-row { display: grid; grid-template-columns: var(--timeline-time-width) 64px minmax(0,1fr); column-gap: 12px; align-items: center; margin-left: 24px; position: relative; }
 .timeline-time { font-size: 16px; text-align: center; }
-.timeline > div:has(.timeline-row):not(:last-child) .timeline-row:after { content: ''; position: absolute; width: 1px; background: var(--border); height: 64px; top: 64px; left: 23px; z-index: -1; }
+.timeline-time.small { font-size: 14px; }
+.timeline-row.connects-before::before, .timeline-row.connects-after::after { content: ''; position: absolute; width: 1px; background: var(--border); left: calc(var(--timeline-time-width) + 12px + 32px); z-index: -1; }
+.timeline-row.connects-before::before { top: 0; bottom: 50%; }
+.timeline-row.connects-after::after { top: 50%; bottom: -16px; }
 .timeline-card { min-height: 88px; background: white; box-shadow: var(--card-shadow); border-radius: 12px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .timeline-card h3 { margin-bottom: 8px; }
 .timeline-description { color: var(--muted); font-size: 16px; }
 .history-list { display: grid; gap: 16px; margin-top: 24px; }
-.history-row { display: flex; align-items: center; gap: 12px; position: relative; }
-.history-row:not(:last-child):after { content: ''; position: absolute; width: 1px; height: 24px; top: 54px; left: 20px; background: var(--border); }
+.history-row { display: flex; align-items: center; gap: 12px; position: relative; z-index: 0; }
+.history-row:not(:first-child)::before, .history-row:not(:last-child)::after { content: ''; position: absolute; width: 1px; left: 20px; background: var(--border); z-index: -1; }
+.history-row:not(:first-child)::before { top: 0; bottom: 50%; }
+.history-row:not(:last-child)::after { top: 50%; bottom: -16px; }
 .history-icon { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; color: var(--blue); background: #d9e8ff; font-size: 24px; box-shadow: var(--card-shadow); }
-.history-card { display: flex; align-items: center; gap: 24px; padding: 16px 20px; min-height: 58px; border-radius: 12px; box-shadow: var(--card-shadow); flex: 1; }
-.history-date { font-size: 16px; color: var(--muted); }
+.history-card { background: white; min-width: 0; display: flex; align-items: center; gap: 24px; padding: 16px 20px; min-height: 58px; border-radius: 12px; box-shadow: var(--card-shadow); flex: 1; }
+.history-card h3 { overflow-wrap: anywhere; min-width: 0; }
+.history-date { font-size: 16px; color: var(--muted); flex-shrink: 0; }
 .history-card strong { margin-left: auto; }
 .assistant-button { position: fixed; right: 48px; bottom: 112px; width: 170px; z-index: 3; }

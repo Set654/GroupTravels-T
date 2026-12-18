@@ -92,8 +92,8 @@ function Details({ trip, onUpdate, dialog, openDialog, closeDialog }) {
     {message && <div><p className="form-error" role="alert">{message}</p><Button variant="secondary" onClick={() => setRetry(value => value + 1)}>Обновить план</Button></div>}
     <div className="timeline">{details.map((item,index) => <div key={item.id}>
       {(index === 0 || details[index-1].date !== item.date) && <h4 className="timeline-date">{item.date}</h4>}
-      <article className="timeline-row">
-        <span className="timeline-time">{item.time}</span>
+      <article className={`timeline-row${details[index-1]?.date === item.date ? ' connects-before' : ''}${details[index+1]?.date === item.date ? ' connects-after' : ''}`}>
+        <span className={`timeline-time${item.time ? '' : ' small muted'}`}>{item.time || 'Время не указано'}</span>
         <div className="timeline-icon expense-icon" style={{backgroundColor:(categories.find(c=>c.id === (item.category || 'transport')) || categories[0]).color}}><Icon name={item.category || 'transport'}/></div>
         <div className="timeline-card">
           <div><h3>{item.title}</h3><p className="timeline-description">{item.description}</p><PlaceSources attributions={item.attributions} sourceUrl={item.sourceUrl} linkLabel={item.type === 'Flight' ? 'Предложение на Aviasales' : 'Ссылка на место'}/></div>

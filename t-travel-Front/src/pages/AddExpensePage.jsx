@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/api.js';
 import { categories } from '../api/demoData.js';
-import { Avatar, Button, Field, Icon, Modal, Tabs, TextInput, money } from '../components/ui.jsx';
+import { Avatar, Button, Field, Icon, Modal, SelectInput, Tabs, TextInput, money } from '../components/ui.jsx';
 import './Forms.css';
 
 const splitTabs = [{id:'equal',label:'Поровну'},{id:'manual',label:'Своя сумма'}];
@@ -16,6 +16,7 @@ export default function AddExpensePage({ trip, user, onClose, onSaved }) {
   const [selected, setSelected] = useState(members.map(member => member.memberId));
   const [manual, setManual] = useState({});
   const [receiptName, setReceiptName] = useState('');
+  const receiptInput = useRef(null);
   const [recognizing, setRecognizing] = useState(false);
   const [ocrMessage, setOcrMessage] = useState('');
   const [amountSuggestion, setAmountSuggestion] = useState(null);
@@ -103,9 +104,12 @@ export default function AddExpensePage({ trip, user, onClose, onSaved }) {
     finally { inFlight.current = false; setBusy(false); }
   }
 
+  const receiptDisabled = recognizing || busy || saved || uncertain;
+  const chooseReceipt = () => receiptInput.current?.click();
+
   return <Modal className="expense-modal" onClose={busy || saved || uncertain ? undefined : onClose}><form onSubmit={submit}>
-    <div className="expense-modal-heading"><h1>Добавить расход</h1><label className="button primary file-button" aria-disabled={recognizing || busy || saved || uncertain}>{recognizing ? 'Распознаём…' : 'Распознать чек'}<input type="file" aria-label="Распознать чек" accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={recognizing || busy || saved || uncertain} onChange={recognize}/></label></div><p className="expense-trip-name">{trip.name}</p>
-    <fieldset className="expense-form-fields ocr-fields" disabled={recognizing || busy || saved || uncertain}><div className="expense-form-columns"><Field label="Название"><TextInput value={title} onChange={setTitle} placeholder="Например, ужин" required maxLength={70}/></Field><Field label="Категория"><select className="native-input" value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field></div>
+    <div className="expense-modal-heading"><h1>Добавить расход</h1><Button disabled={receiptDisabled} onClick={chooseReceipt}>{recognizing ? 'Распознаём…' : 'Распознать чек'}</Button></div><p className="expense-trip-name">{trip.name}</p>
+    <fieldset className="expense-form-fields ocr-fields" disabled={recognizing || busy || saved || uncertain}><div className="expense-form-columns"><Field label="Название"><TextInput value={title} onChange={setTitle} placeholder="Например, ужин" required maxLength={70}/></Field><Field label="Категория"><SelectInput aria-label="Категория" icon={category} value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</SelectInput></Field></div>
     <Field label="Сумма расхода"><div className="expense-form-columns"><input className="native-input" type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="600" min="0.01" step="0.01" required/><input className="native-input" value="₽ RUB" disabled/></div></Field>
     {amountSuggestion && <div className="ocr-currency-note" role="status">
       <p>Распознано: {amountSuggestion.amount} {amountSuggestion.currency || '(валюта неизвестна)'}</p>
@@ -114,12 +118,15 @@ export default function AddExpensePage({ trip, user, onClose, onSaved }) {
         <Button variant="secondary" onClick={() => {setAmount(amountSuggestion.amount); setAmountSuggestion(null);}}>Подтвердить сумму в рублях</Button>
       </>}
     </div>}
-    <Field label="Кто платил"><select className="native-input" value={payer ?? ""} onChange={e=>setPayer(Number(e.target.value))}>{members.map(member => <option key={member.memberId} value={member.memberId}>{member.userId === user.userId ? 'Вы' : member.displayName}</option>)}</select></Field>
+    <Field label="Кто платил"><SelectInput aria-label="Кто платил" value={payer ?? ""} onChange={e=>setPayer(Number(e.target.value))}>{members.map(member => <option key={member.memberId} value={member.memberId}>{member.userId === user.userId ? 'Вы' : member.displayName}</option>)}</SelectInput></Field>
     </fieldset>
     <div className="split-heading"><div><strong>За кого</strong><p className="small">Как распределить сумму?</p></div><Tabs className="split-tabs" items={splitTabs} value={split} onChange={setSplit}/></div>
     <div className="split-list">{members.map(({memberId, displayName: name}) => <div className="split-row" key={memberId}><label className="split-person"><input type="checkbox" checked={selected.includes(memberId)} onChange={()=>toggle(memberId)}/><Avatar name={name} size={32} photo/>{name}</label>{!selected.includes(memberId) ? <span className="small muted">Не участвует</span> : split === 'equal' ? <span>{money(shares.find(item=>item.memberId === memberId)?.amount)}</span> : <div className="manual-amount"><input type="number" min="0" step="0.01" aria-label={`Доля ${name}`} value={manual[memberId] ?? ''} placeholder="0" onChange={e=>setManual({...manual,[memberId]:e.target.value})}/><span>₽</span></div>}</div>)}</div>
     <div className="split-summary"><span>{split === 'equal' ? 'Распределено поровну' : 'Распределено'}</span><strong className={distributed !== cents ? 'negative' : ''}>{money(distributed / 100)} / {money(cents / 100)}</strong></div>
-    <div className="receipt-upload ocr-receipt-note"><Icon name="receipt"/><span>{receiptName || 'JPEG или PNG, до 10 МиБ'}</span></div>
+    <input ref={receiptInput} type="file" hidden accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={receiptDisabled} onChange={recognize}/>
+    <button className="receipt-upload" type="button" disabled={receiptDisabled} onClick={chooseReceipt}><Icon name="receipt"/>Прикрепить фото чека</button>
+    <p className="small muted receipt-formats">JPEG или PNG, до 10 МиБ.</p>
+    {receiptName && <p className="small muted receipt-filename">Выбрано: {receiptName}</p>}
     <p className="small muted">Фото используется только для распознавания и не прикрепляется к расходу.</p>
     {recognizing && <div className="ocr-progress"><p className="small" role="status">Распознавание чека (до 75 секунд)…</p><Button variant="text" onClick={cancelRecognition}>Отменить распознавание</Button></div>}
     {ocrMessage && <p className="small" role="status">{ocrMessage}</p>}

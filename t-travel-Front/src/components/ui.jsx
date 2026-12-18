@@ -17,6 +17,14 @@ export function TextInput({ value, onChange, placeholder, type = 'text', ...prop
   return <div className="text-input"><input type={type} value={value} onChange={event => onChange(event.target.value)} placeholder={placeholder} {...props} />{type === 'text' || type === 'tel' ? <button type="button" aria-label="Очистить поле" className="clear" onClick={() => onChange('')}><Icon name="clear" /></button> : null}</div>;
 }
 
+export function SelectInput({ icon, children, ...props }) {
+  return <div className={`select-input${icon ? ' has-icon' : ''}`}>
+    {icon && <Icon name={icon} className="select-icon"/>}
+    <select className="native-input" {...props}>{children}</select>
+    <Icon name="arrow" className="select-arrow"/>
+  </div>;
+}
+
 export function Modal({ children, className = '', onClose }) {
   return <div className="modal-backdrop" onClick={event => { if (event.target === event.currentTarget && onClose) onClose(); }}><section className={`modal ${className}`} role="dialog" aria-modal="true">{children}</section></div>;
 }

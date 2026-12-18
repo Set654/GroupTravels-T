@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, sightPayload } from '../api/api.js';
-import { Button, Field, Modal } from '../components/ui.jsx';
+import { Button, Field, Modal, SelectInput } from '../components/ui.jsx';
 import './PlacesDialog.css';
 
 function safeLink(value) {
@@ -139,11 +139,11 @@ export default function PlacesDialog({ tripId, mode, onClose, onSaved }) {
     </form> : mode === 'search' ? <>
       <form className="places-fields" onSubmit={e => {e.preventDefault(); search({ city: city.trim(), category });}}>
         <Field label="Город"><input className="native-input" required maxLength={200} value={city} placeholder="Например, Казань" disabled={busy} onChange={e => {setCity(e.target.value); clearSearch();}}/></Field>
-        <Field label="Категория"><select className="native-input" value={category} disabled={busy || categoryLoading || !categories.length} onChange={e => {setCategory(e.target.value); clearSearch();}}>{!categories.length && <option value="sights">{categoryLoading ? 'Загрузка…' : 'Нет категорий'}</option>}{categories.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></Field>
+        <Field label="Категория"><SelectInput aria-label="Категория" value={category} disabled={busy || categoryLoading || !categories.length} onChange={e => {setCategory(e.target.value); clearSearch();}}>{!categories.length && <option value="sights">{categoryLoading ? 'Загрузка…' : 'Нет категорий'}</option>}{categories.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</SelectInput></Field>
         {categoryError && <div><p className="form-error" role="alert">Не удалось загрузить категории: {categoryError}</p><Button variant="secondary" disabled={categoryLoading} onClick={() => setCategoryRetry(value => value + 1)}>Повторить</Button></div>}
         <div className="places-actions"><Button variant="secondary" disabled={busy || categoryLoading || !categories.length || !city.trim()} onClick={findCities}>Уточнить город</Button><Button type="submit" disabled={busy || categoryLoading || !categories.length || !city.trim()}>{busy ? 'Загрузка…' : 'Найти места'}</Button></div>
       </form>
-      {candidates && <div className="places-fields"><h3>Выберите город</h3>{candidates.cities.map(item => <Button key={item.sourceId} variant="secondary" disabled={busy} onClick={() => search({ ...candidates.query, cityId: item.sourceId })}>{item.displayName || item.name}</Button>)}{!candidates.cities.length && <p className="empty">Города не найдены.</p>}<PlaceSources attributions={candidates.attributions}/></div>}
+      {candidates && <div className="places-fields"><h3>Выберите город</h3>{candidates.cities.map(item => <Button className="place-city-option" key={item.sourceId} variant="secondary" disabled={busy} onClick={() => search({ ...candidates.query, cityId: item.sourceId })}>{item.displayName || item.name}</Button>)}{!candidates.cities.length && <p className="empty">Города не найдены.</p>}<PlaceSources attributions={candidates.attributions}/></div>}
       {results && <div className="places-fields"><h3>{results.city.displayName || results.city.name}</h3><PlaceSources attributions={results.attributions}/>{results.places.map((place, index) => <article className="place-result" key={index}><h3>{place.name || 'Место без названия'}</h3><p className="small">{place.address || 'Адрес не указан'}</p>{place.description && <p className="small">{place.description}</p>}<PlaceSources sourceUrl={place.sourceUrl}/><Button disabled={busy} onClick={() => choosePlace(place, results.attributions)}>Выбрать</Button></article>)}{!results.places.length && <p className="empty">Места не найдены.</p>}</div>}
     </> : <form className="places-fields" onSubmit={importPlace}>
       <Field label="Ссылка на статью Википедии"><input className="native-input" type="url" required maxLength={2048} value={sourceUrl} placeholder="https://ru.wikipedia.org/…" disabled={busy} onChange={e => setSourceUrl(e.target.value)}/></Field>
