@@ -1,4 +1,9 @@
 .auth-page { min-height: 100vh; background: #fff; }
+.auth-backdrop { padding-inline: 16px; }
+.auth-panel { width: min(100%, 550px); margin-block: auto; }
+.auth-panel .auth-modal { width: 100%; }
+.auth-demo { display: flex; justify-content: center; margin-top: 16px; }
+.auth-demo .button { width: 100%; min-height: 48px; }
 .auth-modal { text-align: center; padding: 24px 32px; }
 .auth-heading h1 { margin: 0 0 8px; }
 .auth-heading p { margin: 0; line-height: 1.4; }

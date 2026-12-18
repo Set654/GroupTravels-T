@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/api.js';
-import { Button, Field, Modal, Tabs, TextInput } from '../components/ui.jsx';
+import { Button, Field, Tabs, TextInput } from '../components/ui.jsx';
 import './AuthPage.css';
 
 const authTabs = [{ id: 'login', label: 'Вход' }, { id: 'register', label: 'Регистрация' }];
@@ -17,6 +17,13 @@ export default function AuthPage({ onLogin }) {
   const codeInputs = useRef([]);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState('');
+  const [demoEnabled, setDemoEnabled] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.isDemoEnabled(controller.signal).then(setDemoEnabled).catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (seconds <= 0) return;
@@ -60,6 +67,19 @@ export default function AuthPage({ onLogin }) {
     } finally { busy.current = false; setPending(false); }
   }
 
+  async function signInDemo() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError('');
+    try {
+      onLogin(await api.signInDemo());
+      navigate('/dashboard', { replace: true });
+    } catch (e) {
+      setError(e.message);
+    } finally { busy.current = false; setPending(false); }
+  }
+
   function changeDigit(index, value) {
     const next = [...code];
     next[index] = value.replace(/\D/g, '').slice(-1);
@@ -78,19 +98,26 @@ export default function AuthPage({ onLogin }) {
   }
 
   return <main className="auth-page">
-    <Modal className={`auth-modal auth-${stage}`}>
+    <div className="modal-backdrop auth-backdrop">
+      <div className="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+        <section className={`modal auth-modal auth-${stage}`}>
       {stage === 'phone' && <form onSubmit={sendCode}>
-        <div className="auth-heading"><h1>Здравствуйте!</h1><p>{mode === 'register' ? 'Присоединяйтесь к нам и планируйте поездки с друзьями.' : 'Войдите и планируйте поездки с друзьями.'}</p></div>
+        <div className="auth-heading"><h1 id="auth-title">Здравствуйте!</h1><p>{mode === 'register' ? 'Присоединяйтесь к нам и планируйте поездки с друзьями.' : 'Войдите и планируйте поездки с друзьями.'}</p></div>
         <Tabs items={authTabs} value={mode} onChange={value => { setMode(value); setError(''); }} />
         <div className="auth-phone-row"><Field label="Телефон"><TextInput type="tel" disabled={pending} value={phone} onChange={setPhone} placeholder="Например, 8 800 555-35-35" required /></Field><Button type="submit" disabled={pending || seconds > 0}>{seconds > 0 ? `Через ${seconds} с.` : 'Получить код'}</Button></div>
       </form>}
       {stage === 'code' && <form onSubmit={event => {event.preventDefault(); if(code.every(Boolean)) confirmCode(code.join(''));}}>
-        <div className="auth-heading"><h1>Введите код</h1><p>Отправили код подтверждения на номер {phone}</p></div>
+        <div className="auth-heading"><h1 id="auth-title">Введите код</h1><p>Отправили код подтверждения на номер {phone}</p></div>
         <div className="auth-code-field"><strong>Код</strong><div className="otp-inputs" onPaste={pasteCode}>{code.map((digit,index) => <input key={index} ref={element => {codeInputs.current[index] = element;}} className="native-input" aria-label={`Цифра ${index+1}`} disabled={pending} inputMode="numeric" autoComplete={index === 0 ? "one-time-code" : "off"} value={digit} onChange={event => changeDigit(index,event.target.value)} onKeyDown={event => {if(event.key === 'Backspace' && !digit && index > 0) codeInputs.current[index-1]?.focus();}} autoFocus={index === 0}/>)}</div><div className="resend">{seconds ? `Отправим снова через ${seconds} с.` : <Button variant="text" disabled={pending} onClick={sendCode}>Отправить код снова</Button>}</div></div>
         <div className="auth-change">Неправильный номер? <Button variant="text" disabled={pending} onClick={() => {setStage('phone'); setError('');}}>Изменить</Button></div>
       </form>}
-      {stage === 'welcome' && <div><div className="auth-heading"><h1>Всё готово к путешествиям!</h1><p>Создайте первую поездку, пригласите друзей и начните записывать общие расходы.</p></div><div className="auth-actions"><Button onClick={() => navigate('/dashboard', { replace: true })}>Мои поездки</Button></div></div>}
+      {stage === 'welcome' && <div><div className="auth-heading"><h1 id="auth-title">Всё готово к путешествиям!</h1><p>Создайте первую поездку, пригласите друзей и начните записывать общие расходы.</p></div><div className="auth-actions"><Button onClick={() => navigate('/dashboard', { replace: true })}>Мои поездки</Button></div></div>}
       {error && <p className="form-error" role="alert">{error}</p>}
-    </Modal>
+        </section>
+        {demoEnabled && stage === 'phone' && <div className="auth-demo">
+          <Button variant="secondary" disabled={pending} onClick={signInDemo}>Войти как тестовый пользователь</Button>
+        </div>}
+      </div>
+    </div>
   </main>;
 }

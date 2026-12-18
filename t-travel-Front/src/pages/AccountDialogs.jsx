@@ -3,6 +3,7 @@ import { api } from '../api/api.js';
 import { Button, Field, Modal, TextInput, dateRange } from '../components/ui.jsx';
 
 export function ProfileDialog({ user, onSave, onClose }) {
+  const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email ?? '');
   const [paymentUrl, setPaymentUrl] = useState(user.tbankPaymentUrl ?? '');
   const [busy, setBusy] = useState(false);
@@ -16,6 +17,7 @@ export function ProfileDialog({ user, onSave, onClose }) {
     setError('');
     try {
       const changes = {};
+      if (name.trim() !== user.name) changes.name = name.trim();
       if ((email.trim() || null) !== (user.email ?? null)) changes.email = email.trim() || null;
       if ((paymentUrl.trim() || null) !== (user.tbankPaymentUrl ?? null)) changes.tbankPaymentUrl = paymentUrl.trim() || null;
       if (Object.keys(changes).length) await onSave(changes);
@@ -26,11 +28,11 @@ export function ProfileDialog({ user, onSave, onClose }) {
   return <Modal onClose={busy ? undefined : onClose}><form onSubmit={submit}>
     <h1>Редактирование профиля</h1>
     <div className="account-fields">
-      <Field label="Имя"><input className="native-input" value={user.name} disabled/></Field>
-      <Field label="Телефон"><input className="native-input" value={user.phone} disabled/></Field>
+      <Field label="Имя"><TextInput value={name} onChange={setName} maxLength={100} required disabled={busy}/></Field>
+      {!user.phone?.startsWith('demo-') && <Field label="Телефон"><input className="native-input" value={user.phone} disabled/></Field>}
       <Field label="Электронная почта"><TextInput type="email" value={email} onChange={setEmail} placeholder="example@mail.ru" disabled={busy}/></Field>
       <Field label="Ссылка Т-Банка"><TextInput type="url" value={paymentUrl} onChange={setPaymentUrl} placeholder="https://www.tbank.ru/rm/…" maxLength={2048} disabled={busy}/></Field>
-      <p className="small muted">Имя и телефон пока нельзя изменить. Чтобы удалить почту или ссылку, очистите соответствующее поле.</p>
+      <p className="small muted">Чтобы удалить почту или ссылку, очистите соответствующее поле.</p>
     </div>
     {error && <p className="form-error" role="alert">{error}</p>}
     <div className="modal-actions"><Button variant="secondary" disabled={busy} onClick={onClose}>Отмена</Button><Button type="submit" disabled={busy}>{busy ? 'Сохранение…' : 'Сохранить'}</Button></div>

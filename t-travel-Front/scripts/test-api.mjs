@@ -15,6 +15,7 @@ const invitation = { memberId: 14, tripId: 42, tripName: 'Казань', organiz
 const invitationCalls = [];
 const profileCalls = [];
 let profileConflict = false;
+let demoEnabled = false;
 const info = { tripId: 42, tripName: 'Казань', startDate: '2026-12-20', endDate: '2026-12-25', coverUrl: null, status: 'Upcoming' };
 const responses = {
   '/api/user/profile': profile,
@@ -72,6 +73,13 @@ const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(b
 globalThis.fetch = async (path, options) => {
   calls.push([path, options]);
   if (offline) throw new Error('offline');
+  if (path === '/api/auth/demo') {
+    assert.equal(options.headers.Authorization, undefined);
+    if (options.method === 'GET') return json({ enabled: demoEnabled });
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), {});
+    return demoEnabled ? json({ token: 'test-token', userId: 7 }) : json({}, 404);
+  }
   if (path === '/api/auth/phone/send-code') {
     assert.equal(options.method, 'POST');
     assert.equal(options.headers.Authorization, undefined);
@@ -202,6 +210,13 @@ globalThis.fetch = async (path, options) => {
 };
 assert.equal(api.getSession(), null);
 await assert.rejects(api.getTrips(), /Войдите/);
+assert.equal(await api.isDemoEnabled(), false);
+await assert.rejects(api.signInDemo(), error => error.status === 404);
+assert.equal(api.getSession(), null);
+demoEnabled = true;
+assert.equal(await api.isDemoEnabled(), true);
+assert.deepEqual(await api.signInDemo(), profile);
+api.logout();
 rateLimited = true;
 await assert.rejects(api.requestCode(profile.phone), error => error.status === 429 && error.retryAfter === 60);
 rateLimited = false;
@@ -214,21 +229,24 @@ assert.deepEqual(await api.verifyCode(profile.phone, '654321'), { user: profile,
 assert.deepEqual(api.getSession(), profile);
 assert.deepEqual(await api.getProfile(), profile);
 const paymentUrl = 'https://www.tbank.ru/rm/test';
-const editedProfile = await api.updateProfile({ email: 'student@example.com', tbankPaymentUrl: paymentUrl, name: 'ignored' });
-assert.deepEqual(profileCalls.at(-1), { email: 'student@example.com', tbankPaymentUrl: paymentUrl });
+const name = 'Елена';
+const editedProfile = await api.updateProfile({ name, email: 'student@example.com', tbankPaymentUrl: paymentUrl, phone: 'ignored' });
+assert.deepEqual(profileCalls.at(-1), { name, email: 'student@example.com', tbankPaymentUrl: paymentUrl });
 assert.deepEqual(api.getSession(), editedProfile);
-assert.equal(editedProfile.name, profile.name);
+assert.equal(editedProfile.name, name);
 const darkProfile = await api.updateProfile({ isDarkTheme: true });
 assert.deepEqual(profileCalls.at(-1), { isDarkTheme: true });
 assert.equal(darkProfile.email, editedProfile.email);
+assert.equal(darkProfile.name, name);
 assert.equal(darkProfile.tbankPaymentUrl, paymentUrl);
 assert.equal((await api.getProfile()).isDarkTheme, true);
 profileConflict = true;
 await assert.rejects(api.updateProfile({ email: 'taken@example.com' }), error => error.status === 409 && error.code === 'EMAIL_ALREADY_USED');
 assert.deepEqual(api.getSession(), darkProfile);
 profileConflict = false;
-assert.deepEqual(await api.updateProfile({ email: null, tbankPaymentUrl: null, isDarkTheme: false }), profile);
+assert.deepEqual(await api.updateProfile({ email: null, tbankPaymentUrl: null, isDarkTheme: false }), { ...profile, name });
 assert.deepEqual(profileCalls.at(-1), { email: null, tbankPaymentUrl: null, isDarkTheme: false });
+await api.updateProfile({ name: profile.name });
 assert.equal((await api.getInvitations()).length, 2);
 assert.deepEqual(await api.respondInvitation(42, 14, 'Accept'), { memberId: 14, status: 'Accepted' });
 assert.deepEqual(await api.respondInvitation(42, 15, 'Decline'), { memberId: 15, status: 'Declined' });
