@@ -185,14 +185,14 @@ docker compose -f compose.yaml -f compose.python.yaml -f compose.ocr.yaml -f com
 
 ```powershell
 git fetch origin
-git worktree add --detach ../GroupTravels-T-Frontend bcfc9f8a21742bf4eec395f797bb50cc86ea8016
+git worktree add --detach ../GroupTravels-T-Frontend 9058b4f337bbe94fbdf5c975fa78a1fc9c4a84e5
 ```
 
 Если соседняя рабочая копия уже есть, переключите её на проверенный коммит.
 
 ```powershell
 git fetch origin
-git -C ../GroupTravels-T-Frontend switch --detach bcfc9f8a21742bf4eec395f797bb50cc86ea8016
+git -C ../GroupTravels-T-Frontend switch --detach 9058b4f337bbe94fbdf5c975fa78a1fc9c4a84e5
 ```
 
 Запуск с базой и .NET API.
@@ -205,7 +205,7 @@ docker compose -f compose.yaml -f compose.web.yaml up --build -d
 
 ### Локальная демонстрация без SMS
 
-Используйте рабочую копию фронтенда с поддержкой демовхода. Запустите отдельный проект Compose с базой `GroupTravels_Demo`.
+Подготовьте рабочую копию фронтенда на коммите `9058b4f` по инструкции выше. Запустите отдельный проект Compose с базой `GroupTravels_Demo`.
 
 ```powershell
 docker compose -f compose.yaml -f compose.python.yaml -f compose.ocr.yaml -f compose.web.yaml -f compose.demo.yaml up -d --build --wait
