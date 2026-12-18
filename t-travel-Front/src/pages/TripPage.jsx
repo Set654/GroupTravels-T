@@ -107,8 +107,21 @@ function Details({ trip, onUpdate, dialog, openDialog, closeDialog }) {
   </section>;
 }
 
+// UI Kit history symbols; map the public API's action names without changing logs.
+function historyIcon(type) {
+  switch (type) {
+    case 'edit': case 'ExpenseUpdated': case 'TripUpdated': case 'ActivityUpdated':
+      return 'history-edit';
+    case 'confirm': case 'DebtSettled': case 'SettlementAdded': case 'InvitationAccepted':
+      return 'history-confirm';
+    case 'invite': case 'MemberInvited': case 'InvitationDeclined':
+      return 'history-invite';
+    default: return 'history-add';
+  }
+}
+
 function History({ trip }) {
-  return <section><div className="trip-section-heading"><div><h2>История изменений</h2><p className="small">Действия участников поездки</p></div></div><div className="history-list">{trip.history.map(item => <article key={item.id} className="history-row"><div className="history-icon" aria-hidden="true">{({edit:'✎',add:'+',confirm:'✓',invite:'○'})[item.type] || '+'}</div><div className="history-card"><h3>{item.title}</h3><span className="history-date">{item.date}</span><strong>{item.change}</strong></div></article>)}{!trip.history.length && <p className="empty">История изменений пока пуста.</p>}</div></section>;
+  return <section><div className="trip-section-heading"><div><h2>История изменений</h2><p className="small">Действия участников поездки</p></div></div><div className="history-list">{trip.history.map(item => <article key={item.id} className="history-row"><div className="history-icon" aria-hidden="true"><Icon name={historyIcon(item.type)} /></div><div className="history-card"><h3>{item.title}</h3><span className="history-date">{item.date}</span><strong>{item.change}</strong></div></article>)}{!trip.history.length && <p className="empty">История изменений пока пуста.</p>}</div></section>;
 }
 
 export default function TripPage({ trip, onUpdate }) {
