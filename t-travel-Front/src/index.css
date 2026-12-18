@@ -1,4 +1,4 @@
-:root { font-family: Onest, Arial, sans-serif; font-size: 16px; line-height: 1.4; font-weight: 400; color: #333; background: #fff; --text: #333; --muted: #808080; --surface: #f0f2f5; --border: #dadfe5; --yellow: #ffdd2e; --yellow-light: #fff3b2; --green: #44b800; --orange: #d15f00; --blue: #2e80ff; --card-shadow: 0 12px 40px 8px rgba(0,0,0,.10); --modal-shadow: 0 12px 40px 8px rgba(0,0,0,.2); }
+:root { font-family: Onest, Arial, sans-serif; font-size: 16px; line-height: 1.4; font-weight: 400; color: #333; background: #fff; --text: #333; --muted: #808080; --surface: #f0f2f5; --border: #dadfe5; --yellow: #ffdd2e; --yellow-light: #fff3b2; --control-bg: #fff; --accent-gradient: url("/assets/button-gradient.svg"); --accent-hover: url("/assets/button-gradient-hover.svg"); --accent-pressed: url("/assets/button-gradient-pressed.svg"); --accent-tint-hover: url("/assets/button-tint-hover.svg"); --accent-tint-pressed: url("/assets/button-tint-pressed.svg"); --green: #44b800; --orange: #d15f00; --blue: #2e80ff; --card-shadow: 0 12px 40px 8px rgba(0,0,0,.10); --modal-shadow: 0 12px 40px 8px rgba(0,0,0,.2); }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 1160px; }
 button, input, select { font: inherit; color: inherit; }
@@ -34,20 +34,55 @@ strong { font-weight: 600; }
 .footer-inner { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .footer-inner > div { font-size: 14px; text-align: right; padding-top: 4px; }
 .footer-inner p { margin-top: 4px; }
-.button { display: inline-flex; justify-content: center; align-items: center; text-align: center; gap: 6px; min-width: max-content; min-height: 40px; padding: 6px 14px; border: 2px solid transparent; border-radius: 12px; background: transparent; line-height: 1.4; white-space: nowrap; }
-.button.primary { background: linear-gradient(127.583deg,#ffdd2e 7.664%,#7bff2e 386.08%); }
-.button.primary:hover:not(:disabled) { background: #ffdc2e; }
-.button.secondary { border-color: var(--yellow); background: white; }
-.button.secondary:hover:not(:disabled) { background: #fff9db; }
-.button.text { padding: 4px 10px; }
-.button.text:hover:not(:disabled) { background: var(--yellow-light); color: #333; }
-.button.text:active:not(:disabled) { background: var(--yellow); color: #333; }
+/* Figma UI-kit: M 40px, S 32px, 12px corners, 2px INSIDE gradient stroke.
+   The transparent border keeps identical text alignment for all three variants. */
+.button { display: inline-flex; justify-content: center; align-items: center; text-align: center; gap: 6px; min-width: max-content; min-height: 40px; padding: 6px 14px; border: 2px solid transparent; border-radius: 12px; background: transparent; line-height: 1.4; white-space: nowrap; background-size: 100% 100%; background-repeat: no-repeat; background-origin: border-box; }
+.button.primary { background-image: var(--accent-gradient); }
+.button.primary:hover:not(:disabled) { background-image: var(--accent-hover); }
+.button.primary:active:not(:disabled) { background-image: var(--accent-pressed); }
+.button.secondary {
+  background-image: linear-gradient(var(--control-bg), var(--control-bg)), var(--accent-gradient);
+  background-clip: padding-box, border-box;
+}
+.button.secondary:hover:not(:disabled) {
+  background-image: var(--accent-tint-hover), linear-gradient(var(--control-bg), var(--control-bg)), var(--accent-gradient);
+  background-clip: padding-box, padding-box, border-box;
+}
+.button.secondary:active:not(:disabled) {
+  background-image: var(--accent-tint-pressed), linear-gradient(var(--control-bg), var(--control-bg)), var(--accent-gradient);
+  background-clip: padding-box, padding-box, border-box;
+}
+.button.text:hover:not(:disabled) { background-image: var(--accent-tint-hover); }
+.button.text:active:not(:disabled) { background-image: var(--accent-tint-pressed); }
+.button:disabled { opacity: 1; color: var(--muted); }
+.button.primary:disabled { background-image: none; background-color: var(--surface); }
+.button.secondary:disabled { background-image: none; background-color: var(--control-bg); border-color: var(--border); }
 .small-button { min-height: 32px; font-size: 14px; padding: 4px 10px; }
-.tabs { border: 2px solid var(--border); border-radius: 14px; height: 40px; display: flex; gap: 2px; align-items: stretch; background: white; padding: 2px; }
-.tabs button { display: flex; align-items: center; justify-content: center; min-height: 0; height: 100%; border: 2px solid transparent; min-width: 0; flex: 1; border-radius: 10px; background: white; line-height: 1.4; white-space: nowrap; padding: 0 8px; }
-.tabs button.selected { border-color: var(--yellow); }
-.tabs button:focus-visible { outline-offset: -4px; }
-.tabs button:hover:not(.selected) { background: var(--surface); }
+/* Figma: 2px INSIDE neutral track, selected tab has 2px OUTSIDE stroke.
+   The selected paint replaces, rather than sits inside, the track stroke. */
+.tabs { position: relative; isolation: isolate; border: 2px solid var(--border); border-radius: 14px; height: 40px; display: flex; gap: 2px; align-items: stretch; background: var(--control-bg); padding: 0; }
+.tabs button { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; height: 100%; border: 0; min-width: 0; flex: 1; border-radius: 12px; background: transparent; line-height: 1.4; white-space: nowrap; padding: 0 8px; }
+.tabs button.selected { z-index: 1; border-radius: 10px; }
+.tabs button.selected::before {
+  content: ""; pointer-events: none; position: absolute; z-index: -1; inset: -2px;
+  border: 2px solid transparent; border-radius: 12px;
+  background-image: linear-gradient(var(--control-bg), var(--control-bg)), var(--accent-gradient);
+  background-origin: border-box; background-clip: padding-box, border-box; background-size: 100% 100%; background-repeat: no-repeat;
+}
+/* Match the track's outer corners so a gray arc cannot peek through a selected end segment. */
+.tabs button.selected:first-child::before { border-top-left-radius: 14px; border-bottom-left-radius: 14px; }
+.tabs button.selected:last-child::before { border-top-right-radius: 14px; border-bottom-right-radius: 14px; }
+.tabs button:not(.selected):hover { background-image: var(--accent-tint-hover); background-size: 100% 100%; }
+.tabs button:not(.selected):active { background-image: var(--accent-tint-pressed); background-size: 100% 100%; }
+.tabs button.selected:hover::before {
+  background-image: var(--accent-tint-hover), linear-gradient(var(--control-bg), var(--control-bg)), var(--accent-gradient);
+  background-clip: padding-box, padding-box, border-box;
+}
+.tabs button.selected:active::before {
+  background-image: var(--accent-tint-pressed), linear-gradient(var(--control-bg), var(--control-bg)), var(--accent-gradient);
+  background-clip: padding-box, padding-box, border-box;
+}
+.tabs button:focus-visible { outline-offset: -4px; z-index: 2; }
 .field { display: grid; gap: 8px; min-width: 0; }
 .field > strong { display: block; }
 .text-input { height: 48px; border-radius: 12px; background: var(--surface); display: flex; align-items: center; padding: 0 16px; gap: 8px; min-width: 0; }
@@ -61,9 +96,12 @@ strong { font-weight: 600; }
 .select-input { position: relative; min-width: 0; }
 .select-input select { appearance: none; padding-right: 48px; cursor: pointer; }
 .select-input select:disabled { cursor: default; }
-.select-input.has-icon select { padding-left: 44px; }
+/* The closed icon dropdown in the design is 149px and shows the icon alone.
+   Keep the native select and its keyboard/popup behavior; options keep their readable labels. */
+.select-input.has-icon select { color: transparent; padding-left: 48px; }
+.select-input.has-icon select option { color: var(--text); background: var(--control-bg); }
 .select-input .select-icon, .select-input .select-arrow { position: absolute; top: 50%; pointer-events: none; }
-.select-input .select-icon { left: 12px; transform: translateY(-50%); }
+.select-input .select-icon { left: 16px; transform: translateY(-50%); }
 .select-input .select-arrow { right: 16px; transform: translateY(-50%) rotate(90deg); }
 .icon { display: inline-block; vertical-align: middle; width: 24px; height: 24px; flex-shrink: 0; }
 .cover { position: relative; overflow: hidden; display: block; background: var(--surface); }
@@ -94,10 +132,9 @@ strong { font-weight: 600; }
 .account-fields, .account-invitations { display: grid; gap: 16px; margin-top: 20px; }
 .account-invitation { background: var(--surface); border-radius: 12px; padding: 16px; display: grid; gap: 6px; overflow-wrap: anywhere; }
 .account-invitation-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px; }
-:root[data-theme="dark"] { color-scheme: dark; color: #eee; background: #17191c; --text: #eee; --muted: #b4b8bf; --surface: #30343a; --border: #535963; --green: #8bd65b; --orange: #ffad70; --blue: #8dbbff; --dark-card: #23262b; }
-:root[data-theme="dark"] :is(.header,.profile-menu,.modal,.trip-card,.balance-values > div,.expense-card,.debt-row,.timeline-card,.history-card,.split-row,.tabs,.tabs button,.button.secondary,.calendar-panel) { background: var(--dark-card); }
-:root[data-theme="dark"] .button.primary, :root[data-theme="dark"] .status-badge { color: #333; }
-:root[data-theme="dark"] .button.secondary:hover:not(:disabled), :root[data-theme="dark"] .tabs button:hover:not(.selected) { background: var(--surface); }
+:root[data-theme="dark"] { color-scheme: dark; color: #eee; background: #17191c; --text: #eee; --muted: #b4b8bf; --surface: #30343a; --border: #535963; --green: #8bd65b; --orange: #ffad70; --blue: #8dbbff; --dark-card: #23262b; --control-bg: var(--dark-card); --page-bg: #17191c; }
+:root[data-theme="dark"] :is(.header,.profile-menu,.modal,.trip-card,.balance-values > div,.expense-card,.debt-row,.timeline-card,.history-card,.split-row,.calendar-panel) { background: var(--dark-card); }
+:root[data-theme="dark"] .button.primary:not(:disabled), :root[data-theme="dark"] .status-badge { color: #333; }
 :root[data-theme="dark"] .theme-switch { justify-content: flex-start; background: var(--border); }
 :root[data-theme="dark"] :is(.calendar-trigger,.calendar-trigger.has-value) { background: var(--surface); color: var(--text); }
 :root[data-theme="dark"] :is(.calendar-day,.calendar-weekday):not(.weekend):not(:disabled) { color: var(--text); }
