@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { api } from '../api/api.js';
 import { flightLabels, flightPayload, todayUtc } from '../api/flights.js';
 import { Button, Field, Modal } from '../components/ui.jsx';
+import FlightCityInput from '../components/FlightCityInput.jsx';
 import { PlaceSources } from './PlacesDialog.jsx';
 import './PlacesDialog.css';
 
@@ -31,8 +32,11 @@ export default function FlightsDialog({ tripId, startDate, onClose, onSaved }) {
     finally { inFlight.current = false; setBusy(''); }
   }
 
+  const sameCity = query.origin && query.origin === query.destination;
+  const canSearch = query.origin && query.destination && !sameCity && query.departureDate;
   function search(event) {
     event.preventDefault();
+    if (!canSearch) return;
     return run(async () => {
       setResults(null);
       const response = await api.searchFlights(tripId, query);
@@ -63,11 +67,12 @@ export default function FlightsDialog({ tripId, startDate, onClose, onSaved }) {
     </div> : <>
       <form className="places-fields" onSubmit={search}>
         <div className="flight-route-fields">
-          <Field label="Откуда (IATA)"><input className="native-input" required minLength={3} maxLength={3} pattern="[A-Za-z]{3}" placeholder="MOW" value={query.origin} disabled={!!busy} onChange={e => updateField('origin', e.target.value.toUpperCase())}/></Field>
-          <Field label="Куда (IATA)"><input className="native-input" required minLength={3} maxLength={3} pattern="[A-Za-z]{3}" placeholder="LED" value={query.destination} disabled={!!busy} onChange={e => updateField('destination', e.target.value.toUpperCase())}/></Field>
+          <FlightCityInput label="Откуда" placeholder="Например, Москва" value={query.origin} disabled={!!busy} onChange={code => updateField('origin', code)}/>
+          <FlightCityInput label="Куда" placeholder="Например, Казань" value={query.destination} disabled={!!busy} onChange={code => updateField('destination', code)}/>
         </div>
         <Field label="Дата вылета"><input className="native-input" type="date" min={todayUtc()} required value={query.departureDate} disabled={!!busy} onChange={e => updateField('departureDate', e.target.value)}/></Field>
-        <Button type="submit" disabled={!!busy}>{busy === 'search' ? 'Поиск…' : 'Найти билеты'}</Button>
+        {sameCity && <p className="form-error" role="alert">Города отправления и назначения должны различаться.</p>}
+        <Button type="submit" disabled={!!busy || !canSearch}>{busy === 'search' ? 'Поиск…' : 'Найти билеты'}</Button>
       </form>
       {results && <div className="places-fields">
         {results.flights.length > 0 && <p className="small muted">Предложения из Aviasales. Цена и наличие могут измениться. Время вылета указано в UTC.</p>}

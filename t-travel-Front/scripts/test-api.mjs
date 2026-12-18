@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { api, sightPayload, receiptSuggestions } from '../src/api/api.js';
 import { flightQuery, flightLabels, flightPayload } from '../src/api/flights.js';
+import { flightCityCountry, flightCityLabel, getFlightCity, searchFlightCities } from '../src/api/flightCities.js';
 
 const storage = new Map();
 globalThis.sessionStorage = {
@@ -442,7 +443,30 @@ await assert.rejects(api.searchFlights(42, { ...flightSearch, destination: 'MOW'
 await assert.rejects(api.searchFlights(42, { ...flightSearch, departureDate: '2000-01-01' }), /дату/);
 assert.throws(() => flightQuery({ ...flightSearch, departureDate: '2030-02-31' }, '2026-01-01'), /дату/);
 assert.equal(calls.length, beforeInvalidFlights);
-const flightResults = await api.searchFlights(42, flightSearch);
+// The city picker sends the chosen city code, never the typed name.
+const moscow = searchFlightCities('  МоСк  ')[0];
+const petersburg = searchFlightCities('петербург').find(city => city.code === 'LED');
+assert.equal(flightCityLabel(moscow), 'Москва · MOW');
+assert.equal(getFlightCity('MOW'), moscow);
+assert.equal(searchFlightCities('mosc')[0].code, 'MOW');
+assert.equal(searchFlightCities('MOW')[0].code, 'MOW');
+assert.equal(searchFlightCities('березово')[0].code, 'EZV');
+assert.deepEqual(searchFlightCities('березово'), searchFlightCities('берёзово'));
+assert.deepEqual(searchFlightCities(''), []);
+assert.deepEqual(searchFlightCities('неттакогогорода12345'), []);
+assert.equal(getFlightCity('ZZZ'), null);
+assert.ok(searchFlightCities('а').length <= 8);
+const londons = searchFlightCities('Лондон').filter(city => city.name === 'Лондон');
+assert.deepEqual(londons.map(city => [city.code, flightCityCountry(city)]), [
+  ['LON', 'Великобритания'], ['YXU', 'Канада'],
+]);
+assert.equal(flightCityCountry(moscow), '');
+const josés = searchFlightCities('сан хосе').filter(city => city.name === 'Сан-Хосе');
+assert.ok(josés.some(city => city.code === 'SJC' && flightCityCountry(city)));
+assert.ok(josés.some(city => city.code === 'SJO' && flightCityCountry(city)));
+const flightResults = await api.searchFlights(42, {
+  origin: moscow.code, destination: petersburg.code, departureDate: flightDate,
+});
 assert.deepEqual(flightResults.flights, [flight, flightWithoutTime]);
 assert.equal(activityCalls.length, 2); // Searching does not save anything.
 assert.equal(flightLabels(flightWithoutTime).time, 'Время не указано');
