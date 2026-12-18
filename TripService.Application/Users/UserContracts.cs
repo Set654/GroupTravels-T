@@ -16,7 +16,8 @@ public sealed record UpdateProfileCommand(
     string Name,
     string? Email,
     string? TbankPaymentUrl,
-    bool IsDarkTheme);
+    bool IsDarkTheme,
+    bool NameSpecified = true);
 
 public enum UpdateProfileStatus
 {

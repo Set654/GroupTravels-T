@@ -76,7 +76,7 @@ $composeEnv = if (Test-Path -LiteralPath $composeEnvPath) {
 }
 $composeKeys = @(
     'POSTGRES_PASSWORD', 'JWT_SIGNING_KEY_BASE64', 'OTP_HMAC_KEY_BASE64',
-    'PYTHON_FLIGHTS_INTERNAL_API_KEY', 'PYTHON_PLACES_INTERNAL_API_KEY'
+    'PYTHON_FLIGHTS_INTERNAL_API_KEY', 'PYTHON_PLACES_INTERNAL_API_KEY', 'PYTHON_OCR_INTERNAL_API_KEY'
 )
 $composeRandom = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 try {
@@ -157,6 +157,26 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health/live
 
 В этой конфигурации .NET обращается к `http://flights:8000/` и `http://places:8001/` внутри сети Compose. Docker публикует только порт .NET API на loopback. Проверки `/health` показывают, что экземпляры Python отвечают. Работу внешних провайдеров подтверждают отдельные запросы поиска и импорта.
 
+### Запуск с OCR
+
+Дополнение `compose.ocr.yaml` подключает OCR к общей сети Compose. Оно использует Dockerfile из ветки `OCR-service`. Если рабочей копии ещё нет, создайте её из корня репозитория.
+
+```powershell
+git fetch origin
+git worktree add --detach ../GroupTravels-T-Python-Ocr bd0d5f10ccccc99bc9aa59819820d5075fbc1202
+```
+
+В локальном `.env` задайте `PYTHON_OCR_INTERNAL_API_KEY` и `PROXYAPI_API_KEY`. Одно значение межсервисного ключа передаётся .NET как `PythonOcr__ApiKey` и OCR как `INTERNAL_API_KEY`. Ключ ProxyAPI поступает только в OCR. Модель и бюджет по умолчанию заданы в PROXYAPI_MODEL и OCR_MAX_COMPLETION_TOKENS. При необходимости их можно переопределить в .env. В сети Compose API обращается к `http://ocr:8002/`. Для OCR используется один worker из Dockerfile.
+
+Запуск всех трёх Python-сервисов и React.
+
+```powershell
+docker compose -f compose.yaml -f compose.python.yaml -f compose.ocr.yaml -f compose.web.yaml config --quiet
+docker compose -f compose.yaml -f compose.python.yaml -f compose.ocr.yaml -f compose.web.yaml up --build -d
+```
+
+Чтобы запустить OCR отдельно от Flights и Places, уберите `-f compose.python.yaml`. Результат OCR заполняет черновик формы расхода. Расход появляется в PostgreSQL после подтверждения пользователем.
+
 ### Запуск с React
 
 Сборка `frontend1` использует .NET API через прокси `/api/`. Поездки, расходы и погашения хранятся в PostgreSQL. Отправка OTP через веб-прокси требует настроенного SMS-провайдера.
@@ -165,14 +185,14 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health/live
 
 ```powershell
 git fetch origin
-git worktree add --detach ../GroupTravels-T-Frontend 6427a4719370112dd99719043ed74b0a8c1261de
+git worktree add --detach ../GroupTravels-T-Frontend 9058b4f337bbe94fbdf5c975fa78a1fc9c4a84e5
 ```
 
 Если соседняя рабочая копия уже есть, переключите её на проверенный коммит.
 
 ```powershell
 git fetch origin
-git -C ../GroupTravels-T-Frontend switch --detach 6427a4719370112dd99719043ed74b0a8c1261de
+git -C ../GroupTravels-T-Frontend switch --detach 9058b4f337bbe94fbdf5c975fa78a1fc9c4a84e5
 ```
 
 Запуск с базой и .NET API.
@@ -182,6 +202,20 @@ docker compose -f compose.yaml -f compose.web.yaml up --build -d
 ```
 
 Интерфейс доступен на `http://127.0.0.1:5173`, проверка прокси — на `/api/health/live`. Порт интерфейса можно задать через `TTRAVEL_WEB_PORT` в `.env`. Для запуска вместе с Python добавьте `-f compose.python.yaml` перед `-f compose.web.yaml` и заполните настройки из предыдущего раздела.
+
+### Локальная демонстрация без SMS
+
+Подготовьте рабочую копию фронтенда на коммите `9058b4f` по инструкции выше. Запустите отдельный проект Compose с базой `GroupTravels_Demo`.
+
+```powershell
+docker compose -f compose.yaml -f compose.python.yaml -f compose.ocr.yaml -f compose.web.yaml -f compose.demo.yaml up -d --build --wait
+```
+
+Откройте `http://127.0.0.1:5180` и выберите **«Войти как тестовый пользователь»**. Каждый вход создаёт отдельный профиль с примерами поездок и приглашением. В демонстрационной конфигурации ключи SMS отключены. Поиск и распознавание чеков продолжают обращаться к настроенным провайдерам.
+
+```powershell
+docker compose -f compose.yaml -f compose.python.yaml -f compose.ocr.yaml -f compose.web.yaml -f compose.demo.yaml down
+```
 
 Реализованные API-маршруты
 | Метод | Маршрут | Назначение |

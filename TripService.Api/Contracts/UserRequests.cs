@@ -4,13 +4,22 @@ namespace TripService.Api.Contracts;
 
 public sealed class UpdateProfileRequest
 {
+    private string? _name;
     private string? _email;
     private string? _tbankPaymentUrl;
 
     [JsonIgnore]
+    public bool NameSpecified { get; private set; }
+    [JsonIgnore]
     public bool EmailSpecified { get; private set; }
     [JsonIgnore]
     public bool PaymentUrlSpecified { get; private set; }
+
+    public string? Name
+    {
+        get => _name;
+        set { _name = value; NameSpecified = true; }
+    }
 
     public string? Email
     {
