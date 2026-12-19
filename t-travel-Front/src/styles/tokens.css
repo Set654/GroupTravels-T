@@ -1,0 +1,59 @@
+/* Figma UI Kit — единственный источник цветов интерфейса.
+   Значения темы меняются здесь; компоненты используют только var(--...). */
+:root {
+  color-scheme: light;
+  --text: #333333;
+  --muted: #808080;
+  --page-bg: #ffffff;
+  --card-bg: #ffffff;
+  --control-bg: var(--card-bg);
+  --surface: #f0f2f5;
+  --border: #dadfe5;
+  --yellow: #ffdd2e;
+  --yellow-light: #fff3b2;
+  --green: #44b800;
+  --orange: #d15f00;
+  --blue: #2e80ff;
+  --error: #bd3300;
+  --weekend: #ff8d2e;
+  --on-accent: #333333;
+  --on-photo-bg: #ffffff;
+  --avatar-text: #946c00;
+  --cover-sea: #b0d1ff;
+  --cover-city: #fff3b0;
+  --cover-nature: #c6f7a9;
+  --cover-mountain: #ffc799;
+  --nature-tint: #e7ffd9;
+  --city-tint: #fff9d9;
+  --sea-tint: #d9e8ff;
+  --mountain-tint: #ffead9;
+  --nature-selected: #cfffb2;
+  --sea-selected: #b2d0ff;
+  --orange-light: #ffd5b2;
+  --avatar-bg: var(--cover-city);
+  --transparent: transparent;
+  --shadow-color: rgba(0,0,0,.10);
+  --overlay: rgba(0,0,0,.15);
+  --modal-shadow-color: rgba(0,0,0,.2);
+  --card-shadow: 0 12px 40px 8px var(--shadow-color);
+  --modal-shadow: 0 12px 40px 8px var(--modal-shadow-color);
+  /* Original Figma SVG gradient geometry, including distinct interaction states. */
+  --accent-gradient: url("/assets/button-gradient.svg");
+  --accent-hover: url("/assets/button-gradient-hover.svg");
+  --accent-pressed: url("/assets/button-gradient-pressed.svg");
+  --accent-tint-hover: url("/assets/button-tint-hover.svg");
+  --accent-tint-pressed: url("/assets/button-tint-pressed.svg");
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #eeeeee;
+  --muted: #b4b8bf;
+  --page-bg: #17191c;
+  --card-bg: #23262b;
+  --surface: #30343a;
+  --border: #535963;
+  --green: #8bd65b;
+  --orange: #ffad70;
+  --blue: #8dbbff;
+  --error: #ffad90;
+}

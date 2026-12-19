@@ -25,7 +25,7 @@ export default function InvitePage({ trip, onClose, onUpdate }) {
     try { onUpdate(await api.removeInvitation(trip.id, id)); }
     catch(e) { setError(e.message); }
   }
-  return <Modal className="invite-modal" onClose={onClose}>
+  return <Modal className="invite-modal" step={firstInvite ? 2 : undefined} onClose={onClose}>
     <div className="form-heading"><h1>{firstInvite ? 'Пригласите участников' : 'Добавьте участников'}</h1>{firstInvite && <p>Сделайте это сейчас или добавьте их позже из карточки поездки.</p>}</div>
     <form className="invite-phone" onSubmit={invite}><Field label="Телефон"><TextInput type="tel" value={phone} onChange={setPhone} placeholder="Например, 8 800 555-35-35" required /></Field><Button variant="secondary" type="submit">{firstInvite ? 'Пригласить' : 'Добавить'}</Button></form>
     <div className="virtual-action"><Button variant="text" onClick={() => setVirtual(!virtual)}>Добавить виртуального участника</Button></div>

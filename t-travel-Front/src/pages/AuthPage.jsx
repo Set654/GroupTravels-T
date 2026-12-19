@@ -10,6 +10,8 @@ export default function AuthPage({ onLogin }) {
   const navigate = useNavigate();
   const [mode, setMode] = useState('register');
   const [stage, setStage] = useState('phone');
+  const [name, setName] = useState('');
+  const [newUser, setNewUser] = useState(null);
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState(Array(6).fill(''));
   const busy = useRef(false);
@@ -57,14 +59,27 @@ export default function AuthPage({ onLogin }) {
     setError('');
     try {
       const { user, isNewUser } = await api.verifyCode(phone, value);
-      onLogin(user);
-      if (isNewUser) setStage('welcome');
-      else navigate('/dashboard', { replace: true });
+      if (isNewUser) { setNewUser(user); setStage('name'); }
+      else { onLogin(user); navigate('/dashboard', { replace: true }); }
     } catch (e) {
       setError(e.message);
       setCode(Array(6).fill(''));
       if (e.retryAfter) setSeconds(e.retryAfter);
     } finally { busy.current = false; setPending(false); }
+  }
+
+  async function finishName(event, skip = false) {
+    event?.preventDefault();
+    if (busy.current || !newUser || (!skip && !name.trim())) return;
+    busy.current = true;
+    setPending(true);
+    setError('');
+    try {
+      const profile = skip ? newUser : await api.updateProfile({ name: name.trim() });
+      onLogin(profile);
+      setStage('welcome');
+    } catch (e) { setError(e.message); }
+    finally { busy.current = false; setPending(false); }
   }
 
   async function signInDemo() {
@@ -109,8 +124,9 @@ export default function AuthPage({ onLogin }) {
       {stage === 'code' && <form onSubmit={event => {event.preventDefault(); if(code.every(Boolean)) confirmCode(code.join(''));}}>
         <div className="auth-heading"><h1 id="auth-title">Введите код</h1><p>Отправили код подтверждения на номер {phone}</p></div>
         <div className="auth-code-field"><strong>Код</strong><div className="otp-inputs" onPaste={pasteCode}>{code.map((digit,index) => <input key={index} ref={element => {codeInputs.current[index] = element;}} className="native-input" aria-label={`Цифра ${index+1}`} disabled={pending} inputMode="numeric" autoComplete={index === 0 ? "one-time-code" : "off"} value={digit} onChange={event => changeDigit(index,event.target.value)} onKeyDown={event => {if(event.key === 'Backspace' && !digit && index > 0) codeInputs.current[index-1]?.focus();}} autoFocus={index === 0}/>)}</div><div className="resend">{seconds ? `Отправим снова через ${seconds} с.` : <Button variant="text" disabled={pending} onClick={sendCode}>Отправить код снова</Button>}</div></div>
-        <div className="auth-change">Неправильный номер? <Button variant="text" disabled={pending} onClick={() => {setStage('phone'); setError('');}}>Изменить</Button></div>
+        <div className="auth-change">Неправильный номер? <Button variant="secondary" disabled={pending} onClick={() => {setStage('phone'); setError('');}}>Изменить</Button></div>
       </form>}
+      {stage === 'name' && <form onSubmit={finishName}><div className="auth-heading"><h1 id="auth-title">Как к вам обращаться?</h1><p>Это имя увидят друзья в совместных поездках.</p></div><Field label="Имя"><TextInput value={name} onChange={setName} placeholder="Ваше имя" maxLength={100} disabled={pending} required/></Field><div className="auth-actions"><Button variant="secondary" disabled={pending} onClick={event => finishName(event, true)}>Заполнить позже</Button><Button type="submit" disabled={pending || !name.trim()}>Продолжить</Button></div></form>}
       {stage === 'welcome' && <div><div className="auth-heading"><h1 id="auth-title">Всё готово к путешествиям!</h1><p>Создайте первую поездку, пригласите друзей и начните записывать общие расходы.</p></div><div className="auth-actions"><Button onClick={() => navigate('/dashboard', { replace: true })}>Мои поездки</Button></div></div>}
       {error && <p className="form-error" role="alert">{error}</p>}
         </section>

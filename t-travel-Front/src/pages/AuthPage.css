@@ -1,4 +1,4 @@
-.auth-page { min-height: 100vh; background: #fff; }
+.auth-page { min-height: 100vh; background: var(--page-bg); }
 .auth-backdrop { padding-inline: 16px; }
 .auth-panel { width: min(100%, 550px); margin-block: auto; }
 .auth-panel .auth-modal { width: 100%; }

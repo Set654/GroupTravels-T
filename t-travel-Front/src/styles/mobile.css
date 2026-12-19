@@ -1,0 +1,278 @@
+/* Desktop-first. Keep this breakpoint equal to hooks/useIsMobile.js. */
+.mobile-only { display: none !important; }
+
+@media (max-width: 768px) {
+  .mobile-only { display: revert !important; }
+  .desktop-only { display: none !important; }
+  :root { font-size: 16px; }
+  body { min-width: 0; }
+  body:has(.modal-backdrop:not(.auth-backdrop)) { overflow: hidden; }
+  .container { width: 100%; padding-inline: 16px; }
+  h1 { font-size: 24px; line-height: 1.25; }
+  h2 { font-size: 20px; line-height: 1.3; }
+  h3 { font-size: 16px; line-height: 1.4; }
+  .button { min-width: 0; min-height: 44px; white-space: normal; }
+  .tabs { height: 44px; width: 100%; }
+  .tabs button { font-size: 14px; white-space: normal; padding-inline: 4px; }
+  .header { height: 64px; flex-shrink: 0; }
+  .header-brand { display: flex; align-items: center; min-width: 0; }
+  .header .brand, .mobile-form-header .brand { font-size: 16px; }
+  .header-right { width: auto; gap: 24px; }
+  .profile-button .avatar { width: 40px !important; height: 40px !important; }
+  .profile-menu { max-width: calc(100vw - 32px); }
+  .header-error { max-width: calc(100vw - 32px); }
+  .mobile-icon-button.mobile-only, .mobile-icon-button { display: grid !important; place-items: center; width: 44px; height: 44px; padding: 10px; background: var(--transparent); border: 0; flex-shrink: 0; }
+  .back-link { margin-left: -10px; }
+  .back-link .icon { transform: rotate(180deg); }
+  .footer { min-height: 64px; padding: 12px 0; }
+  .footer-inner { justify-content: center; }
+  .footer-inner > div { text-align: center; padding: 0; }
+  .footer-inner p { margin: 0; }
+  .footer-inner strong { font-weight: 400; }
+
+  /* Main screen: Mobile Card 358x158; balance comes before the tab switch. */
+  .dashboard-page { display: flex; flex-direction: column; padding-top: 32px; padding-bottom: 32px; }
+  .dashboard-title { order: 0; flex-direction: column; align-items: stretch; gap: 12px; }
+  .dashboard-title .button { width: 100%; height: 48px; }
+  .dashboard-grid { display: contents; }
+  .dashboard-page .balance { order: 1; position: relative; margin: 24px 0 0; padding: 12px 16px; min-height: 0; }
+  .balance > div:first-child { padding-right: 104px; }
+  .balance h2 { font-size: 16px; margin: 0; }
+  .balance > div:first-child .small { font-size: 12px; }
+  .balance-values { margin-top: 8px; gap: 4px; }
+  .balance-values > div, .balance-values .balance-dues { min-height: 0; padding: 12px 16px; gap: 8px; }
+  .balance-values > div:not(.balance-dues), .balance-dues > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .balance-values strong { font-size: 16px; margin: 0; white-space: nowrap; }
+  .balance-more { position: absolute; top: 12px; right: 16px; min-height: 32px; width: 100px; }
+  .dashboard-tabs { order: 2; margin-top: 26px; width: 100%; }
+  /* Longer labels need more room than "Все". Preserve the existing Switch. */
+  .dashboard-tabs button {
+    flex: 1 1 auto;
+    font-size: clamp(12px, 3.6vw, 14px);
+    padding-inline: 3px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .dashboard-tabs button:first-child { flex: 0.65 1 auto; }
+  .dashboard-trips { order: 3; margin-top: 14px; }
+  .dashboard-section-heading { margin-bottom: 20px; }
+  .cards-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .trip-card { display: grid; grid-template-columns: min(44.14%, 158px) minmax(0, 1fr); min-height: 158px; }
+  .trip-card .cover { height: 100%; min-height: 158px; }
+  .card-cover-top { top: 8px; left: 8px; right: 8px; flex-wrap: wrap; }
+  .card-cover-top .cover-icon { width: 24px; height: 24px; }
+  .trip-card-body { padding: 12px; min-height: 158px; }
+  .trip-card-body h3 { margin-bottom: 4px; }
+  .card-expenses { margin-top: 12px; }
+  .card-expenses strong { font-size: 16px; line-height: 1.4; }
+  .card-expenses p { margin-bottom: 4px; }
+  .card-meta { font-size: 14px; overflow-wrap: anywhere; }
+  .card-meta .icon { width: 24px; height: 24px; }
+
+  /* Trip: one column, Figma two-up stats and search buttons above tabs. */
+  .app-layout:has(.trip-scroll) { height: auto; min-height: 100dvh; }
+  .trip-scroll { overflow: visible; }
+  .trip-page { padding-top: 32px; padding-bottom: 32px; }
+  .trip-name { gap: 8px; flex-wrap: wrap; }
+  .trip-meta { margin-top: 4px; gap: 4px 12px; }
+  .trip-overview { grid-template-columns: minmax(0,1fr); margin-top: 12px; gap: 24px; }
+  .participants { flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; }
+  .participants-line { min-width: 0; }
+  .participants-line > .small { display: none; }
+  .avatar-list { flex-wrap: wrap; }
+  .participants > .button { flex-shrink: 0; max-width: 52%; min-height: 44px; }
+  .trip-stats { gap: 12px; }
+  .trip-stats > div { min-height: 74px; padding: 12px 8px; }
+  .trip-stats p { font-size: 14px; }
+  .trip-stats strong { font-size: 16px; margin-top: 4px; }
+  .trip-navigation { flex-direction: column-reverse; gap: 26px; align-items: stretch; margin-top: 20px; }
+  .trip-navigation .places-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  .trip-navigation .places-actions .button { width: 100%; min-height: 40px; }
+  .trip-tabs { width: 100%; }
+  .trip-content { margin-top: 18px; }
+  .trip-section-heading { gap: 12px; min-height: 48px; }
+  .trip-section-heading h2 { margin-bottom: 2px; }
+  .trip-section-heading > .button { min-width: 0; width: calc(50% - 6px); flex-shrink: 0; }
+  .expense-list, .debts-list, .timeline, .history-list { gap: 8px; margin-top: 20px; }
+  .expense-group { min-width: 0; }
+  .expense-date { font-weight: 600; margin-bottom: 8px; }
+  .expense-date:empty { display: none !important; }
+  .expense-row { gap: 8px; min-height: 78px; }
+  .expense-icon { width: 56px; height: 56px; }
+  .expense-icon .icon { width: 32px; height: 32px; }
+  .expense-card { min-height: 78px; padding: 12px 16px; gap: 8px; }
+  .expense-main { gap: 8px; }
+  .expense-person { font-size: 14px; gap: 4px; flex-wrap: wrap; }
+  .expense-time:empty { display: none !important; }
+  .expense-time:not(:empty)::before { content: "· "; }
+  .expense-card strong, .history-card strong, .debt-row strong { font-size: 16px; }
+  .expense-cost { gap: 4px; }
+  .receipt-button { min-height: 24px; font-size: 14px; white-space: normal; }
+  .debt-row { grid-template-columns: minmax(0, 1fr) auto; gap: 12px 8px; min-height: 124px; padding: 12px 16px; }
+  .debt-person { grid-column: 1/-1; gap: 8px; }
+  .debt-person h3 { min-width: 0; }
+  .debt-description { overflow-wrap: anywhere; font-size: 14px; }
+  .debt-row .button { grid-column: 1/-1; height: auto; min-height: 44px; white-space: normal; }
+  .timeline-row { grid-template-columns: 47px minmax(0,1fr); column-gap: 8px; margin-left: 0; min-height: 74px; }
+  .timeline-time { grid-column: 1; grid-row: 1; align-self: start; padding-top: 8px; }
+  .timeline-row .timeline-icon { grid-column: 1; grid-row: 1; align-self: end; justify-self: center; width: 32px; height: 32px; margin-bottom: 6px; }
+  .timeline-icon .icon { width: 24px; height: 24px; }
+  .timeline-card { grid-column: 2; grid-row: 1; align-items: flex-start; min-height: 74px; padding: 12px 16px; gap: 8px; flex-wrap: wrap; }
+  .timeline-card h3 { margin-bottom: 4px; }
+  .timeline-description { font-size: 14px; }
+  .timeline-date { margin-bottom: 8px; }
+  .history-row { gap: 8px; align-items: flex-start; }
+  .history-icon { width: 44px; height: 44px; margin-top: 12px; }
+  .history-row:not(:first-child)::before, .history-row:not(:last-child)::after { left: 21px; }
+  .history-card { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; min-height: 74px; padding: 12px 16px; }
+  .history-card h3 { grid-column: 1/-1; }
+  .history-date { grid-column: 2; grid-row: 2; font-size: 14px; }
+  .history-card strong { grid-column: 1; grid-row: 2; margin-left: 0; white-space: normal; overflow-wrap: anywhere; }
+
+  /* Mobile auth uses the same server-driven six-digit OTP, not mock data. */
+  .auth-backdrop { position: relative; min-height: 100dvh; background: var(--page-bg); padding: 24px 16px; }
+  .auth-panel { width: 100%; max-width: 550px; }
+  .auth-panel .auth-modal { padding: 0; box-shadow: none; min-height: 0; background: var(--page-bg); }
+  .auth-phone .tabs { margin-top: 20px; }
+  .auth-phone-row { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 20px; }
+  .auth-phone-row .field > strong, .auth-code-field > strong { display: none; }
+  .auth-phone-row .button, .auth-actions .button { width: 100%; min-height: 48px; }
+  .otp-inputs { gap: 8px; }
+  .auth-code-field .resend { text-align: center; }
+  .auth-code .auth-change { flex-direction: column; gap: 8px; margin-top: 24px; }
+  .auth-change .button { min-height: 44px; }
+
+  /* Existing dialogs: generic UI-kit controls, no new mobile-only visual styles. */
+  .modal-backdrop:not(.auth-backdrop) { padding: 16px; }
+  .modal { width: min(550px, 100%); max-height: calc(100dvh - 32px); padding: 20px 16px; }
+  .modal-actions { flex-wrap: wrap; gap: 12px; }
+  .modal-actions .button { flex: 1; min-height: 48px; }
+  .modal-backdrop:has(.create-trip-modal,.invite-modal,.expense-modal) { padding: 0; align-items: stretch; background: var(--page-bg); }
+  .modal:is(.create-trip-modal,.invite-modal,.expense-modal) { width: 100%; max-height: 100dvh; min-height: 100dvh; border-radius: 0; box-shadow: none; padding: 0 16px 24px; }
+  .mobile-form-header.mobile-only { display: flex !important; justify-content: space-between; align-items: center; height: 64px; gap: 8px; }
+  .mobile-form-header > div { display: flex; align-items: center; gap: 8px; }
+  .mobile-form-header .mobile-icon-button { margin-right: -10px; }
+  .mobile-steps.mobile-only { display: grid !important; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 24px; }
+  .mobile-steps span { height: 8px; border-radius: 4px; background: var(--border); }
+  .mobile-steps span:first-child, .mobile-steps .complete { background: var(--yellow); }
+  .form-heading { margin-bottom: 20px; }
+  .create-trip-modal .form-heading h1 { font-size: 24px; }
+  .create-trip-modal .dates-field > strong { margin-bottom: 8px; }
+  .mobile-date-range .calendar-trigger { width: 100%; }
+  .mobile-date-range .calendar-panel { position: static; width: 100%; height: auto; min-height: 0; padding: 12px 16px; }
+  .mobile-date-range .calendar-month { height: 44px; }
+  .mobile-date-range .calendar-arrow { width: 44px; height: 44px; }
+  .mobile-date-range .calendar-grid { grid-template-columns: repeat(7,minmax(0,1fr)); grid-auto-rows: 40px; gap: 4px; }
+  .mobile-date-range .calendar-day, .mobile-date-range .calendar-weekday { width: 100%; height: 40px; }
+  .cover-columns { grid-template-columns: minmax(64px, 22.63%) minmax(0,1fr); gap: 12px; }
+  .cover-choices { display: contents; }
+  .category-grid { grid-template-columns: 1fr; gap: 6px; }
+  .category-choice { height: 62px; }
+  .cover-preview { height: 266px; grid-column: 2; grid-row: 1; }
+  .cover-choices .file-button { grid-column: 1/-1; min-height: 44px; margin-top: 0; }
+  .create-actions { flex-direction: column-reverse; }
+  .create-actions .button:first-child, .create-actions .button:last-child { width: 100%; flex: auto; }
+  .create-actions { margin-top: 32px; }
+  .invite-phone { grid-template-columns: 1fr; gap: 16px; }
+  .virtual-action { justify-content: stretch; }
+  .virtual-action .button { width: 100%; min-height: 44px; }
+  .invite-list { height: auto; min-height: 164px; max-height: 280px; padding: 0; background: var(--transparent); gap: 16px; }
+  .invite-row { min-height: 44px; }
+  .invite-avatar { width: 44px; height: 44px; }
+  .invite-actions .button { flex: 1; width: auto !important; }
+  .expense-modal-heading { flex-direction: column; align-items: stretch; gap: 15px; }
+  .expense-modal-heading .button { width: 100%; min-height: 48px; }
+  .expense-form-fields { gap: 20px; }
+  .expense-form-fields > .expense-form-columns { grid-template-columns: minmax(0,1fr); gap: 20px; }
+  .expense-form-fields .field .expense-form-columns { grid-template-columns: minmax(0,1fr) 80px; gap: 12px; }
+  .split-heading { flex-direction: column; align-items: stretch; gap: 10px; }
+  .split-tabs { width: 100%; height: 44px; }
+  .split-list { height: auto; max-height: 320px; background: var(--transparent); padding: 0; }
+  .split-row { min-height: 64px; padding: 12px; background: var(--surface); }
+  .split-person { min-width: 0; overflow-wrap: anywhere; gap: 8px; }
+  .manual-amount { width: 100px; flex-shrink: 0; background: var(--card-bg); }
+  .split-summary { flex-wrap: wrap; }
+  .expense-actions .button:first-child, .expense-actions .button:last-child { width: auto; }
+  .ocr-progress { flex-wrap: wrap; }
+  .ocr-currency-note .button { max-width: 100%; }
+  .flight-route-fields { grid-template-columns: minmax(0,1fr); }
+  .places-actions, .account-invitation-actions { flex-wrap: wrap; }
+  .places-actions .button, .account-invitation-actions .button { max-width: 100%; }
+  .place-result > .button { max-width: 100%; }
+  .receipt-preview { max-width: 100%; }
+}
+
+/* Figma mobile polish: 390px frames, content grows on shorter screens. */
+@media (max-width: 768px) {
+  .select-options { max-height: 280px; }
+  .select-option { min-height: 48px; }
+  .split-row .split-inactive { color: var(--text); font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+  .split-person input { flex-shrink: 0; }
+  .expense-card { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 8px; }
+  .expense-main { display: contents; }
+  .expense-main h3 { grid-column: 1; grid-row: 1; }
+  .expense-cost { display: contents; }
+  .expense-cost > strong { grid-column: 2; grid-row: 1; text-align: right; }
+  .expense-person { grid-column: 1 / -1; grid-row: 2; flex-wrap: nowrap; min-width: 0; }
+  .expense-card:has(.receipt-button) .expense-person { grid-column: 1; }
+  .expense-cost .receipt-button { grid-column: 2; grid-row: 2; white-space: nowrap; }
+  .expense-person .expense-payer { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .expense-person .expense-time { flex-shrink: 0; white-space: nowrap; margin-left: 0; }
+  .participants-line { flex: 1; gap: 8px; }
+  .participants-line .participant-count { font-size: 14px; }
+  .participants .participant-add { width: 48px; height: 48px; padding: 0; flex: 0 0 48px; }
+  .history-row { display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 8px; }
+  .history-day { grid-column: 1/-1; margin: 12px 0 0; font-size: 16px; font-weight: 600; }
+  .history-row:first-child .history-day { margin-top: 0; }
+  .history-row .history-icon { grid-column: 1; }
+  .history-row .history-card { grid-column: 2; }
+  .history-row:not(.connects-before)::before, .history-row:not(.connects-after)::after { display: none; }
+  .history-card .history-date { white-space: nowrap; align-self: end; }
+  .history-card strong:empty { display: none; }
+  .modal.invite-modal { display: flex; flex-direction: column; }
+  .invite-modal > :not(.invite-list) { flex-shrink: 0; }
+  .invite-modal .invite-list { min-height: 0; max-height: none; flex: 0 1 auto; height: auto; overflow: visible; }
+  .invite-modal .invitation-count { margin-top: 12px; }
+  .invite-modal .invite-actions { margin-top: auto; padding-top: 24px; }
+  .create-trip-modal .mobile-steps { margin: 4px 0 12px; }
+  .create-trip-modal .form-heading { margin-bottom: 12px; }
+  .create-trip-modal .dates-field, .create-trip-modal .cover-field { margin-top: 12px; }
+  .create-trip-modal .category-choice { height: clamp(44px, 6.3dvh, 62px); }
+  .create-trip-modal .cover-preview { height: calc(4 * clamp(44px, 6.3dvh, 62px) + 18px); }
+  .create-trip-modal .create-actions { margin-top: 16px; }
+  .auth-panel .auth-modal { overflow: visible; max-height: none; border-radius: 0; }
+  .auth-phone .tabs { border: 0; background: var(--transparent); gap: 12px; }
+  .auth-phone .tabs button { border: 2px solid var(--border); border-radius: 12px; }
+  .auth-phone .tabs button.selected { border-color: var(--transparent); }
+  .auth-phone .tabs button.selected::before { border-radius: 12px; }
+  .auth-phone-row .button { border-radius: 12px; background-clip: border-box; }
+  .otp-inputs { padding: 3px; margin-inline: -3px; grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .otp-inputs input:focus-visible { outline-offset: -2px; }
+  .auth-code-field .resend { text-align: left; }
+  .auth-change .button { width: calc(50% - 6px); padding: 6px 12px; }
+  .auth-name .auth-heading { text-align: center; }
+  .auth-name .field > strong { display: none; }
+  .auth-name .auth-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 16px; }
+  .auth-name .auth-actions .button { font-size: 14px; padding-inline: 8px; }
+  .modal-backdrop:has(.places-modal) { padding: 0; align-items: stretch; background: var(--page-bg); }
+  .modal.places-modal { width: 100%; max-height: 100dvh; min-height: 100dvh; border-radius: 0; box-shadow: none; padding: 0 16px 24px; }
+  .places-modal > h1 { margin-top: 2px; }
+  .places-modal .places-fields { gap: 20px; margin-top: 20px; }
+  .places-modal .places-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  .places-modal .places-actions .button { min-height: 48px; padding-inline: 6px; }
+  .places-modal .place-candidates { gap: 12px; }
+  .places-modal .place-city-option { min-height: 44px; }
+  .places-modal .places-fields:has(.place-result) { gap: 8px; }
+  .places-modal .place-result { background: var(--card-bg); box-shadow: var(--card-shadow); padding: 12px 16px; gap: 4px; }
+  .places-modal .place-result > .button { margin-top: 12px; min-height: 44px; }
+  .places-modal .place-search-results .place-result > .button { width: min(173px,100%); }
+  .places-modal .flight-search-results .place-result > .button { width: min(194px,100%); }
+  .places-modal .flight-search-form > .button { justify-self: end; width: calc(50% - 6px); margin-top: 12px; min-height: 48px; }
+  .places-modal .flight-search-form > .flight-search-again { display: none; }
+  .places-modal .flight-city-dropdown { background: var(--card-bg); }
+  .participant-add-icon { background: var(--blue); mask: url("/assets/user-plus.svg") center / contain no-repeat; }
+  .history-row.connects-after::after { top: 34px; height: auto; bottom: -8px; }
+  .history-row:has(.history-day).connects-after::after { top: 76px; }
+  .history-row:first-child:has(.history-day).connects-after::after { top: 64px; }
+  .auth-phone-row .button:hover:not(:disabled) { background-image: var(--accent-gradient); }
+}

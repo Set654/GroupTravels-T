@@ -13,7 +13,7 @@ const filters = [
 function TripCard({ trip, onClick }) {
   return <button type="button" className="trip-card" onClick={onClick}>
     <Cover id={trip.cover} photo={trip.photo} category={trip.category}>
-      <div className="card-cover-top"><Icon name={trip.category} className="cover-icon" /><Badge status={trip.status} /></div>
+      <div className="card-cover-top"><Icon name={trip.category} className="cover-icon" /><span className="desktop-only"><Badge status={trip.status} /></span></div>
     </Cover>
     <div className="trip-card-body"><h3>{trip.name}</h3><div className="card-meta"><Icon name="calendar" />{dateRange(trip)}</div><div className="card-meta"><Icon name="users" />{countLabel(trip.members.length, ['участник','участника','участников'])}</div><div className="card-expenses"><div><p>Расходы:</p><strong>{money(total(trip))}</strong></div><Icon name="arrow" /></div></div>
   </button>;

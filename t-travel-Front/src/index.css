@@ -1,4 +1,4 @@
-:root { font-family: Onest, Arial, sans-serif; font-size: 16px; line-height: 1.4; font-weight: 400; color: #333; background: #fff; --text: #333; --muted: #808080; --surface: #f0f2f5; --border: #dadfe5; --yellow: #ffdd2e; --yellow-light: #fff3b2; --control-bg: #fff; --accent-gradient: url("/assets/button-gradient.svg"); --accent-hover: url("/assets/button-gradient-hover.svg"); --accent-pressed: url("/assets/button-gradient-pressed.svg"); --accent-tint-hover: url("/assets/button-tint-hover.svg"); --accent-tint-pressed: url("/assets/button-tint-pressed.svg"); --green: #44b800; --orange: #d15f00; --blue: #2e80ff; --card-shadow: 0 12px 40px 8px rgba(0,0,0,.10); --modal-shadow: 0 12px 40px 8px rgba(0,0,0,.2); }
+:root { font-family: Onest, Arial, sans-serif; font-size: 16px; line-height: 1.4; font-weight: 400; color: var(--text); background: var(--page-bg); }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 1160px; }
 button, input, select { font: inherit; color: inherit; }
@@ -18,7 +18,7 @@ strong { font-weight: 600; }
 .container { width: 1120px; margin: 0 auto; }
 .app-layout { display: flex; flex-direction: column; min-height: 100vh; }
 .app-layout > main { flex: 1; }
-.header { height: 72px; background: white; box-shadow: 0 12px 28px rgba(0,0,0,.10); position: relative; z-index: 2; }
+.header { height: 72px; background: var(--card-bg); box-shadow: 0 12px 28px var(--shadow-color); position: relative; z-index: 2; }
 .header-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; }
 .brand { font-size: 20px; line-height: 1.3; font-weight: 600; white-space: nowrap; }
 .header-right { width: 265px; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
@@ -27,16 +27,16 @@ strong { font-weight: 600; }
 .theme-switch .icon { width: 20px; height: 20px; filter: brightness(0) invert(1); }
 .profile { position: relative; }
 .profile-button { background: none; border: none; display: flex; align-items: center; gap: 12px; padding: 0; font-size: 16px; font-weight: 600; }
-.profile-menu { position: absolute; right: 0; top: calc(100% + 8px); background: white; padding: 12px; box-shadow: var(--card-shadow); border-radius: 12px; }
-.avatar { display: inline-flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; color: #946c00; font-weight: 600; flex-shrink: 0; }
+.profile-menu { position: absolute; right: 0; top: calc(100% + 8px); background: var(--card-bg); padding: 12px; box-shadow: var(--card-shadow); border-radius: 12px; }
+.avatar { background: var(--avatar-bg); display: inline-flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; color: var(--avatar-text); font-weight: 600; flex-shrink: 0; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .footer { background: var(--surface); min-height: 80px; padding: 16px 0; }
 .footer-inner { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .footer-inner > div { font-size: 14px; text-align: right; padding-top: 4px; }
 .footer-inner p { margin-top: 4px; }
 /* Figma UI-kit: M 40px, S 32px, 12px corners, 2px INSIDE gradient stroke.
-   The transparent border keeps identical text alignment for all three variants. */
-.button { display: inline-flex; justify-content: center; align-items: center; text-align: center; gap: 6px; min-width: max-content; min-height: 40px; padding: 6px 14px; border: 2px solid transparent; border-radius: 12px; background: transparent; line-height: 1.4; white-space: nowrap; background-size: 100% 100%; background-repeat: no-repeat; background-origin: border-box; }
+   The var(--transparent) border keeps identical text alignment for all three variants. */
+.button { display: inline-flex; justify-content: center; align-items: center; text-align: center; gap: 6px; min-width: max-content; min-height: 40px; padding: 6px 14px; border: 2px solid var(--transparent); border-radius: 12px; background: var(--transparent); line-height: 1.4; white-space: nowrap; background-size: 100% 100%; background-repeat: no-repeat; background-origin: border-box; }
 .button.primary { background-image: var(--accent-gradient); }
 .button.primary:hover:not(:disabled) { background-image: var(--accent-hover); }
 .button.primary:active:not(:disabled) { background-image: var(--accent-pressed); }
@@ -61,11 +61,11 @@ strong { font-weight: 600; }
 /* Figma: 2px INSIDE neutral track, selected tab has 2px OUTSIDE stroke.
    The selected paint replaces, rather than sits inside, the track stroke. */
 .tabs { position: relative; isolation: isolate; border: 2px solid var(--border); border-radius: 14px; height: 40px; display: flex; gap: 2px; align-items: stretch; background: var(--control-bg); padding: 0; }
-.tabs button { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; height: 100%; border: 0; min-width: 0; flex: 1; border-radius: 12px; background: transparent; line-height: 1.4; white-space: nowrap; padding: 0 8px; }
+.tabs button { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; height: 100%; border: 0; min-width: 0; flex: 1; border-radius: 12px; background: var(--transparent); line-height: 1.4; white-space: nowrap; padding: 0 8px; }
 .tabs button.selected { z-index: 1; border-radius: 10px; }
 .tabs button.selected::before {
   content: ""; pointer-events: none; position: absolute; z-index: -1; inset: -2px;
-  border: 2px solid transparent; border-radius: 12px;
+  border: 2px solid var(--transparent); border-radius: 12px;
   background-image: linear-gradient(var(--control-bg), var(--control-bg)), var(--accent-gradient);
   background-origin: border-box; background-clip: padding-box, border-box; background-size: 100% 100%; background-repeat: no-repeat;
 }
@@ -102,30 +102,35 @@ strong { font-weight: 600; }
 .native-input { display: block; width: 100%; min-width: 0; border: 0; border-radius: 12px; background: var(--surface); min-height: 48px; padding: 12px 16px; }
 .native-input:disabled { color: var(--muted); }
 .select-input { position: relative; min-width: 0; }
-.select-input select { appearance: none; padding-right: 48px; cursor: pointer; }
-.select-input select:disabled { cursor: default; }
-/* The closed icon dropdown in the design is 149px and shows the icon alone.
-   Keep the native select and its keyboard/popup behavior; options keep their readable labels. */
-.select-input.has-icon select { color: transparent; padding-left: 48px; }
-.select-input.has-icon select option { color: var(--text); background: var(--control-bg); }
-.select-input .select-icon, .select-input .select-arrow { position: absolute; top: 50%; pointer-events: none; }
-.select-input .select-icon { left: 16px; transform: translateY(-50%); }
-.select-input .select-arrow { right: 16px; transform: translateY(-50%) rotate(90deg); }
+.select-trigger { display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer; }
+.select-trigger > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.select-chevron { margin-left: auto; transform: rotate(90deg); }
+.select-input.is-open .select-trigger { border-radius: 12px 12px 0 0; }
+.select-input.is-open .select-chevron { transform: rotate(-90deg); }
+.select-options { background: var(--card-bg); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 12px 12px; overflow-y: auto; max-height: 260px; }
+.select-option { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px; color: var(--muted); cursor: pointer; overflow-wrap: anywhere; }
+.select-option:hover, .select-option.active { background: var(--surface); color: var(--text); }
+.select-option[aria-disabled="true"] { cursor: default; }
+.select-trigger:focus-visible { outline-offset: -2px; }
+fieldset:disabled .select-options { display: none; }
+@media (min-width: 769px) {
+  .select-input.has-icon .select-trigger > span { display: none; }
+}
 .icon { display: inline-block; vertical-align: middle; width: 24px; height: 24px; flex-shrink: 0; }
 .cover { position: relative; overflow: hidden; display: block; background: var(--surface); }
-.cover-sea { background-color: #b0d1ff; }
-.cover-city { background-color: #fff3b0; }
-.cover-nature { background-color: #c6f7a9; }
-.cover-mountain { background-color: #ffc799; }
+.cover-sea { background-color: var(--cover-sea); }
+.cover-city { background-color: var(--cover-city); }
+.cover-nature { background-color: var(--cover-nature); }
+.cover-mountain { background-color: var(--cover-mountain); }
 .cover-photo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .status-badge { height: 22px; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; padding: 2px 8px; font-size: 12px; line-height: 1.3; font-weight: 400; }
-.status-badge.active { background: #fff3b2; }
-.status-badge.future { background: #c6f7a9; }
-.status-badge.past { background: #b0d1ff; }
-.modal-backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.15); display: flex; align-items: center; justify-content: center; padding: 24px 0; overflow-y: auto; }
-.modal { width: 550px; flex-shrink: 0; max-height: calc(100dvh - 48px); overflow-y: auto; padding: 24px 32px; background: white; border-radius: 24px; box-shadow: var(--modal-shadow); }
+.status-badge.active { background: var(--yellow-light); }
+.status-badge.future { background: var(--cover-nature); }
+.status-badge.past { background: var(--cover-sea); }
+.modal-backdrop { position: fixed; inset: 0; z-index: 20; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 24px 0; overflow-y: auto; }
+.modal { width: 550px; flex-shrink: 0; max-height: calc(100dvh - 48px); overflow-y: auto; padding: 24px 32px; background: var(--card-bg); border-radius: 24px; box-shadow: var(--modal-shadow); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 20px; margin-top: 24px; }
-.form-error { margin-top: 12px; color: #bd3300; font-size: 14px; }
+.form-error { margin-top: 12px; color: var(--error); font-size: 14px; }
 .empty { padding: 24px 0; color: var(--muted); text-align: center; }
 .loading,.not-found { padding-top: 64px; padding-bottom: 64px; }
 .not-found .button { margin-top: 20px; }
@@ -140,15 +145,12 @@ strong { font-weight: 600; }
 .account-fields, .account-invitations { display: grid; gap: 16px; margin-top: 20px; }
 .account-invitation { background: var(--surface); border-radius: 12px; padding: 16px; display: grid; gap: 6px; overflow-wrap: anywhere; }
 .account-invitation-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px; }
-:root[data-theme="dark"] { color-scheme: dark; color: #eee; background: #17191c; --text: #eee; --muted: #b4b8bf; --surface: #30343a; --border: #535963; --green: #8bd65b; --orange: #ffad70; --blue: #8dbbff; --dark-card: #23262b; --control-bg: var(--dark-card); --page-bg: #17191c; }
-:root[data-theme="dark"] :is(.header,.profile-menu,.modal,.trip-card,.balance-values > div,.expense-card,.debt-row,.timeline-card,.history-card,.split-row,.calendar-panel) { background: var(--dark-card); }
-:root[data-theme="dark"] .button.primary:not(:disabled), :root[data-theme="dark"] .status-badge { color: #333; }
+:root[data-theme="dark"] .button.primary:not(:disabled), :root[data-theme="dark"] .status-badge { color: var(--on-accent); }
 :root[data-theme="dark"] .theme-switch { justify-content: flex-start; background: var(--border); }
 :root[data-theme="dark"] :is(.calendar-trigger,.calendar-trigger.has-value) { background: var(--surface); color: var(--text); }
 :root[data-theme="dark"] :is(.calendar-day,.calendar-weekday):not(.weekend):not(:disabled) { color: var(--text); }
-:root[data-theme="dark"] .calendar-day:is(.selected,.between,:hover,:active):not(:disabled):not(.weekend) { color: #333; }
+:root[data-theme="dark"] .calendar-day:is(.selected,.between,:hover,:active):not(:disabled):not(.weekend) { color: var(--on-accent); }
 :root[data-theme="dark"] .calendar-day:disabled { color: var(--muted); opacity: .5; }
-:root[data-theme="dark"] .form-error { color: #ffad90; }
 :root[data-theme="dark"] :is(.card-meta,.card-expenses,.trip-meta,.calendar-month,.calendar-trigger,.receipt-button,.receipt-upload,.clear,.debt-person) > .icon { filter: brightness(0) invert(1); }
 
 :root[data-theme="dark"] .select-arrow { filter: brightness(0) invert(1); }

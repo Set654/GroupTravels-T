@@ -11,14 +11,14 @@ const tabs = [{id:'expenses',label:'Расходы'},{id:'debts',label:'Долг
 
 function TripInfo({ trip, onInvite }) {
   const sum = total(trip);
-  return <section className="trip-info"><div className="trip-name"><h1>{trip.name}</h1><Badge status={trip.status} /></div><div className="trip-meta"><span><Icon name="calendar" />{dateRange(trip)}</span><span><Icon name="users" />{countLabel(trip.members.length,['участник','участника','участников'])}</span></div><div className="trip-overview"><div className="participants"><div className="participants-line"><div className="avatar-list">{trip.members.map((name,index) => <Avatar key={index} name={name} photo />)}</div><span className="small">{trip.members.join(', ')}</span></div><Button variant="secondary" className="small-button" onClick={onInvite}>Добавить участников</Button></div><div className="trip-stats"><div><p>Всего потрачено</p><strong>{money(sum)}</strong></div><div><p>В среднем на человека</p><strong>{money(sum / Math.max(1,trip.members.length))}</strong></div></div></div></section>;
+  return <section className="trip-info"><div className="trip-name"><h1>{trip.name}</h1><Badge status={trip.status} /></div><div className="trip-meta"><span><Icon name="calendar" />{dateRange(trip)}</span><span className="desktop-only"><Icon name="users" />{countLabel(trip.members.length,['участник','участника','участников'])}</span></div><div className="trip-overview"><div className="participants"><div className="participants-line"><div className="avatar-list">{trip.members.map((name,index) => <Avatar key={index} name={name} photo />)}</div><span className="mobile-only participant-count">{countLabel(trip.members.length,['участник','участника','участников'])}</span><span className="small desktop-only">{trip.members.join(', ')}</span></div><Button variant="secondary" className="small-button participant-add" onClick={onInvite} aria-label="Добавить участников"><span className="desktop-only">Добавить участников</span><span className="mobile-only"><span className="icon participant-add-icon" aria-hidden="true"/></span></Button></div><div className="trip-stats"><div><p>Всего потрачено</p><strong>{money(sum)}</strong></div><div><p>В среднем на человека</p><strong>{money(sum / Math.max(1,trip.members.length))}</strong></div></div></div></section>;
 }
 
 function Expenses({ trip, onAdd }) {
   const [receipt, setReceipt] = useState(null);
-  return <section><div className="trip-section-heading"><div><h2>Лента расходов</h2><p className="small">{countLabel(trip.expenses.length,['операция','операции','операций'])}</p></div><Button onClick={onAdd}>Добавить расход</Button></div><div className="expense-list">{trip.expenses.map(expense => {
+  return <section><div className="trip-section-heading"><div><h2>Лента расходов</h2><p className="small">{countLabel(trip.expenses.length,['операция','операции','операций'])}</p></div><Button onClick={onAdd}>Добавить расход</Button></div><div className="expense-list">{trip.expenses.map((expense, index) => {
     const category = categories.find(item => item.id === expense.category) || categories[0];
-    return <article className="expense-row" key={expense.id}><div className="expense-icon" style={{backgroundColor:category.color}}><Icon name={expense.category} /></div><div className="expense-card"><div className="expense-main"><h3 title={expense.title}>{expense.title}</h3><div className="expense-person"><Avatar name={expense.payer} size={24} photo /><span>{expense.payer}</span><span>{expense.date}</span></div></div><div className="expense-cost"><strong>{money(expense.amount)}</strong>{(expense.receipt || expense.demoReceipt) && <button className="receipt-button" type="button" onClick={() => setReceipt(expense)}><Icon name="receipt" />Чек</button>}</div></div></article>;
+    return <div className="expense-group" key={expense.id}><div className="mobile-only expense-date">{(index === 0 || dateParts(trip.expenses[index - 1].date).day !== dateParts(expense.date).day) && dateParts(expense.date).day}</div><article className="expense-row"><div className="expense-icon" style={{backgroundColor:category.color}}><Icon name={expense.category} /></div><div className="expense-card"><div className="expense-main"><h3 title={expense.title}>{expense.title}</h3><div className="expense-person"><Avatar name={expense.payer} size={24} photo /><span className="expense-payer" title={expense.payer}>{expense.payer}</span><span className="desktop-only">{expense.date}</span><span className="mobile-only expense-time">{dateParts(expense.date).time}</span></div></div><div className="expense-cost"><strong>{money(expense.amount)}</strong>{(expense.receipt || expense.demoReceipt) && <button className="receipt-button" type="button" onClick={() => setReceipt(expense)}><Icon name="receipt" />Чек</button>}</div></div></article></div>;
   })}{!trip.expenses.length && <p className="empty">Расходов пока нет. Добавьте первый расход.</p>}</div>{receipt && <Modal onClose={() => setReceipt(null)}><h1>Чек</h1><p>{receipt.title} · {money(receipt.amount)}</p>{receipt.receipt ? <img className="receipt-preview" src={receipt.receipt} alt="Фото чека" /> : <p className="empty">Демонстрационный чек. Фото пока не загружено.</p>}<div className="modal-actions"><Button variant="secondary" onClick={() => setReceipt(null)}>Закрыть</Button></div></Modal>}</section>;
 }
 
@@ -120,8 +120,21 @@ function historyIcon(type) {
   }
 }
 
+function dateParts(label = '') {
+  const match = label.match(/^(.*?)(?:,?\s+в\s+|,?\s+)(\d{1,2}:\d{2})$/);
+  return match ? {day: match[1], time: match[2]} : {day: label, time: ''};
+}
+
 function History({ trip }) {
-  return <section><div className="trip-section-heading"><div><h2>История изменений</h2><p className="small">Действия участников поездки</p></div></div><div className="history-list">{trip.history.map(item => <article key={item.id} className="history-row"><div className="history-icon" aria-hidden="true"><Icon name={historyIcon(item.type)} /></div><div className="history-card"><h3>{item.title}</h3><span className="history-date">{item.date}</span><strong>{item.change}</strong></div></article>)}{!trip.history.length && <p className="empty">История изменений пока пуста.</p>}</div></section>;
+  return <section><div className="trip-section-heading"><div><h2>История изменений</h2><p className="small">Действия участников поездки</p></div></div><div className="history-list">{trip.history.map((item, index) => {
+    const day = dateParts(item.date).day;
+    const before = index > 0 && dateParts(trip.history[index - 1].date).day === day;
+    const after = index + 1 < trip.history.length && dateParts(trip.history[index + 1].date).day === day;
+    return <article key={item.id} className={`history-row${before ? ' connects-before' : ''}${after ? ' connects-after' : ''}`}>
+      {!before && <h4 className="mobile-only history-day">{day || 'Без даты'}</h4>}
+      <div className="history-icon" aria-hidden="true"><Icon name={historyIcon(item.type)} /></div><div className="history-card"><h3>{item.title}</h3><span className="history-date desktop-only">{item.date}</span><span className="history-date mobile-only">{dateParts(item.date).time}</span><strong>{item.change}</strong></div>
+    </article>;
+  })}{!trip.history.length && <p className="empty">История изменений пока пуста.</p>}</div></section>;
 }
 
 export default function TripPage({ trip, onUpdate }) {
@@ -137,5 +150,5 @@ export default function TripPage({ trip, onUpdate }) {
   return <div className="trip-scroll"><main className="container trip-page"><TripInfo trip={trip} onInvite={() => navigate(`${route}/invite`)} /><div className="trip-navigation">
       <Tabs className="trip-tabs" items={tabs} value={tab} onChange={value => setParams({tab:value})}/>
       <div className="places-actions"><Button variant="secondary" onClick={() => openDialog('flights')}>Найти билеты</Button><Button variant="secondary" onClick={() => openDialog('search')}>Найти места</Button></div>
-    </div><div className="trip-content">{tab === 'expenses' && <Expenses trip={trip} onAdd={() => navigate(`${route}/expenses/new`)} />}{tab === 'debts' && <Debts trip={trip} onUpdate={onUpdate} />}{tab === 'details' && <><Details key={trip.id} trip={trip} onUpdate={onUpdate} dialog={dialog} openDialog={openDialog} closeDialog={closeDialog} /><Button className="assistant-button" aria-label="ИИ-ассистент (заглушка)">ИИ-асистент</Button></>}{tab === 'history' && <History trip={trip} />}</div></main></div>;
+    </div><div className="trip-content">{tab === 'expenses' && <Expenses trip={trip} onAdd={() => navigate(`${route}/expenses/new`)} />}{tab === 'debts' && <Debts trip={trip} onUpdate={onUpdate} />}{tab === 'details' && <><Details key={trip.id} trip={trip} onUpdate={onUpdate} dialog={dialog} openDialog={openDialog} closeDialog={closeDialog} /><Button className="assistant-button desktop-only" aria-label="ИИ-ассистент (заглушка)">ИИ-асистент</Button></>}{tab === 'history' && <History trip={trip} />}</div></main></div>;
 }
