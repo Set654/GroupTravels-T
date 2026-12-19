@@ -1,111 +1,73 @@
 # Сервис мест и достопримечательностей
 
-Отдельный внутренний Python/FastAPI-сервис «Т-Путешествия», ветка
-attractions-service. Поиск мест по городу через Geoapify, выбор неоднозначного
-города, категории, сортировка и импорт статей Wikipedia с координатами.
-Авторизация пользователей, поездки и PostgreSQL принадлежат C#.
+Поиск мест по названию города через Geoapify и импорт карточек из Wikipedia.
+Сервис запускается локально на Python 3.12 или в Docker.
 
-**Контракт реализован как предложение для команды:**
-[docs/INTEGRATION.md](docs/INTEGRATION.md),
-[docs/openapi.json](docs/openapi.json). Реальный C# клиент и сквозной
-пользовательский сценарий ещё предстоит подключить и проверить.
+## Настройки
 
-## Быстрый запуск Windows / Python 3.12
+Создайте `.env` рядом с `compose.yaml`, скопировав `.env.example`.
+Если `.env` уже существует, измените нужные строки в нём.
 
-Из корня этой папки, независимо от сервиса авиабилетов:
+| Переменная | Что указать |
+| --- | --- |
+| GEOAPIFY_API_KEY | Ваш API-ключ из личного кабинета Geoapify. Нужен для поиска городов и мест. |
+| INTERNAL_API_KEY | Случайную строку из 32–256 печатных ASCII-символов без пробелов. Клиент передаёт это же значение в заголовке `X-Internal-Api-Key`. Ключ должен отличаться от GEOAPIFY_API_KEY. |
+| CONNECT_TIMEOUT_SECONDS | Оставьте `3`. Таймаут подключения к источнику в секундах. |
+| READ_TIMEOUT_SECONDS | Оставьте `10`. Таймаут ожидания данных от источника в секундах. |
+| MAX_CONCURRENT_REQUESTS | Оставьте `4`. Максимум одновременных операций в процессе. |
+| PROVIDER_REQUESTS_PER_SECOND | Оставьте `4`. Лимит исходящих запросов в секунду на процесс. |
+| CITY_CACHE_SECONDS | Оставьте `600`. Срок кэширования результатов поиска города в секундах. |
 
-    python -m venv .venv
-    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-    .\.venv\Scripts\python.exe scripts/configure_local.py
+## Запуск локально
 
-Если .venv уже существует, первый шаг пропустить. Если python недоступен,
-указать полный путь к установленному Python 3.12.
+Установите Python 3.12. Из корня проекта выполните в PowerShell:
 
-Скрипт добавляет случайный INTERNAL_API_KEY в локальный .env, сохраняя
-существующий GEOAPIFY_API_KEY. Значение не выводится; существующий
-непустой внутренний ключ не меняется. Заполнить GEOAPIFY_API_KEY локально.
-Настройки — [.env.example](.env.example). .env не коммитится.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe scripts/configure_local.py
+```
 
-    .\.venv\Scripts\python.exe -m uvicorn app.api:create_app --factory --host 127.0.0.1 --port 8001 --workers 1 --no-access-log
+Если `.venv` уже существует, первую команду пропустите. Скрипт настройки
+создаёт внутренний ключ при его отсутствии, сохраняя существующие значения.
+После его выполнения заполните `GEOAPIFY_API_KEY` в `.env`.
 
-- Swagger: http://127.0.0.1:8001/docs — кнопка Authorize, внутренний ключ.
-- OpenAPI: http://127.0.0.1:8001/openapi.json
-- Liveness: http://127.0.0.1:8001/health — не проверяет внешние API и интеграцию.
-- Авиапоиск продолжает работать отдельно на порту 8000.
+Запустите сервер:
 
-На разных компьютерах loopback недоступен другим участникам: адрес,
-интерфейс прослушивания и защищённое соединение согласуются отдельно.
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.api:create_app --factory --host 127.0.0.1 --port 8001 --workers 1 --no-access-log
+```
 
-## Возможности
+Для остановки нажмите Ctrl+C.
 
-- GET /internal/places/categories — поддерживаемые категории.
-- GET /internal/places/cities?query=Минск&countryCode=by — выбор города.
-- GET /internal/places/search?city=Минск&countryCode=by — до 20 мест.
-- POST /internal/places/import с JSON {"sourceUrl":"https://en.wikipedia.org/wiki/Eiffel_Tower"}.
+## Запуск в Docker
 
-Внутренние маршруты требуют X-Internal-Api-Key. Поиск международный,
-ручной ввод координат не нужен. При неоднозначном городе ответ 409
-с candidates, затем повторный запрос с cityId выбранного варианта.
-Пустые места — 200 с places: [], недоступность источника — отдельная ошибка.
+Установите и запустите Docker Engine. После заполнения `.env` выполните:
 
-Это поиск мест/заведений, а не афиша с датами и ценами. Импорт поддерживает
-только перечисленные в контракте языковые разделы Wikipedia. KudaGo и
-произвольные ссылки не поддерживаются. Дата посещения и сохранение
-карточки в поездку реализуются в основном бэкенде.
+```powershell
+docker compose up --build -d
+docker compose ps
+```
 
-## Структура
+Сервис доступен на `http://127.0.0.1:8001`. Порт опубликован только на этом
+компьютере. Другие контейнеры в общей Docker-сети могут обращаться к
+`http://places:8001`, если сервис называется `places`.
 
-    app/                  клиент источников, нормализация, сервис, схемы и FastAPI
-    tests/                модульные и HTTP-тесты без реальных обращений к API
-    docs/                 контракт для C# и экспорт OpenAPI
-    examples/             иллюстративные JSON-ответы и HTTP-запросы
-    scripts/              настройка ключа, экспорт контракта, HTTP smoke-test
-    Dockerfile            контейнер сервиса
-    compose.yaml          локальный запуск одного сервиса, без БД
+Остановка:
 
-В app: geoapify.py — клиент Geoapify, geocoding.py — города,
-normalization.py — карточки, wikipedia.py — безопасный импорт,
-transport.py — фиксированные API/лимиты ответа/сетевые ошибки,
-service.py — выбор города, сортировка, кэш и лимит параллельности,
-schemas.py — DTO, settings.py — конфигурация, api.py — HTTP-слой.
+```powershell
+docker compose down
+```
 
-Старые Python-функции теперь импортируются из app.service:
+## Проверка запуска
 
-    from app.service import search_places_in_city
-    places = search_places_in_city("Минск", country_code="by", limit=10)
+- `http://127.0.0.1:8001/health`: ответ `{"status":"ok"}` подтверждает запуск API.
+  Он не проверяет ключ Geoapify и доступность внешних источников.
+- `http://127.0.0.1:8001/docs`: интерактивная документация. Нажмите Authorize
+  и введите значение `INTERNAL_API_KEY` из `.env`.
+- `http://127.0.0.1:8001/openapi.json`: машиночитаемый контракт API.
 
-Они возвращают внутренние словари со snake_case. Для C# используется HTTP
-с camelCase и ограничениями AttractionService. Вспомогательный поиск по
-координатам остался в Python; HTTP-маршрута для него нет.
-
-## Тесты и живая проверка
-
-    .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-    .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-    .\.venv\Scripts\python.exe -m pip check
-    .\.venv\Scripts\python.exe scripts/export_contract.py
-    .\.venv\Scripts\python.exe scripts/smoke_test.py
-
-Unit/HTTP-тесты используют подставные источники, не расходуют квоту.
-Smoke-test поднимает временный настоящий HTTP-сервер, проверяет liveness,
-ключ, параметры и запрет внутреннего URL, затем останавливает сервер.
-Для реальных поисков в Минске, Париже, Петербурге и импорта Wikipedia:
-
-    .\.venv\Scripts\python.exe scripts/smoke_test.py --live
-
---live расходует квоту провайдеров. Отчёт без ключей попадает в игнорируемый
-dist/smoke-live.json. Флаг не нужен для обычных unit-тестов.
-
-## Docker
-
-После заполнения локального .env и запуска Docker Engine:
-
-    docker compose up --build -d
-    docker compose ps
-    docker compose down
-
-Порт 8001 опубликован только на loopback. Из C# на этом же компьютере адрес
-http://127.0.0.1:8001; из другого контейнера общей Docker-сети —
-http://places:8001. Docker не создаёт БД и не подключает фронтенд автоматически.
-В образ не копируются .env, .git и виртуальное окружение; env передаётся при
-запуске. Контейнер работает без root и с одним worker.
+Для проверки поиска выполните в `/docs` запрос
+`GET /internal/places/search` с `city=Минск` и `countryCode=by`.
+При ответе 409 выберите город из `candidates` и повторите запрос с его `cityId`.
+Поиск обращается к Geoapify и расходует квоту API-ключа.
