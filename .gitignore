@@ -10,4 +10,3 @@ runtime/
 results/
 *.log
 /docs/*.md
-/assets/prompt.txt

@@ -4,7 +4,7 @@ WORKDIR /service
 COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir -r requirements.txt
 COPY ocr_app ./ocr_app
-COPY assets/receipt.schema.json ./assets/receipt.schema.json
+COPY assets ./assets
 COPY docs/openapi.json ./docs/openapi.json
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     OCR_RUNTIME_DIRECTORY=/tmp/ocr-runtime

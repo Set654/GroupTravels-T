@@ -57,7 +57,7 @@ JPEG/PNG: максимум 10 МиБ, 20 млн пикселей, 10 000 на с
 - `ocr_app/images.py`, `image_worker.py`, `uploads.py` — безопасная обработка файла.
 - `ocr_app/normalization.py`, `assets/receipt.schema.json` — проверка и формат результата.
 - `ocr_app/process_lock.py` — блокировка запуска второго API-процесса.
-- Инструкция для чтения чека включена в `ocr_app/proxyapi.py`.
+- `assets/prompt.txt` — инструкция для чтения чека.
 - `docs/openapi.json` — машиночитаемый HTTP-контракт.
 - `tests/` — проверки HTTP, ошибок, валюты, файлов и таймаутов.
 - `results/` — приватные результаты ручных проверок; исключены из Git.
