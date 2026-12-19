@@ -10,3 +10,5 @@ __pycache__
 **/__pycache__
 *.log
 .git
+docs/*.md
+assets/prompt.txt
