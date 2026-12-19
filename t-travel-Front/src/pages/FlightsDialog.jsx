@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { api } from '../api/api.js';
 import { flightLabels, flightPayload, todayUtc } from '../api/flights.js';
-import { Button, Field, Modal } from '../components/ui.jsx';
+import { Button, Modal } from '../components/ui.jsx';
+import { SingleDate } from '../components/DateRange.jsx';
 import FlightCityInput from '../components/FlightCityInput.jsx';
 import { PlaceSources } from './PlacesDialog.jsx';
 import './PlacesDialog.css';
@@ -33,7 +34,7 @@ export default function FlightsDialog({ tripId, startDate, onClose, onSaved }) {
   }
 
   const sameCity = query.origin && query.origin === query.destination;
-  const canSearch = query.origin && query.destination && !sameCity && query.departureDate;
+  const canSearch = query.origin && query.destination && !sameCity && query.departureDate >= todayUtc();
   function search(event) {
     event.preventDefault();
     if (!canSearch) return;
@@ -65,16 +66,16 @@ export default function FlightsDialog({ tripId, startDate, onClose, onSaved }) {
       <p role="status">{saveState === 'saved' ? 'Рейс сохранён.' : 'Не удалось подтвердить результат сохранения. Проверьте план перед повторным добавлением, чтобы не создать дубликат.'}</p>
       <Button disabled={!!busy} onClick={() => run(() => onSaved(saveState === 'saved' ? 'Рейс добавлен в план поездки.' : ''), 'refresh')}>Обновить план поездки</Button>
     </div> : <>
-      <form className="places-fields" onSubmit={search}>
+      <form className="places-fields flight-search-form" onSubmit={search}>
         <div className="flight-route-fields">
-          <FlightCityInput label="Откуда" placeholder="Например, Москва" value={query.origin} disabled={!!busy} onChange={code => updateField('origin', code)}/>
-          <FlightCityInput label="Куда" placeholder="Например, Казань" value={query.destination} disabled={!!busy} onChange={code => updateField('destination', code)}/>
+          <FlightCityInput label="Откуда (IATA)" placeholder="Например, Москва" value={query.origin} disabled={!!busy} onChange={code => updateField('origin', code)}/>
+          <FlightCityInput label="Куда (IATA)" placeholder="Например, Казань" value={query.destination} disabled={!!busy} onChange={code => updateField('destination', code)}/>
         </div>
-        <Field label="Дата вылета"><input className="native-input" type="date" min={todayUtc()} required value={query.departureDate} disabled={!!busy} onChange={e => updateField('departureDate', e.target.value)}/></Field>
+        <SingleDate value={query.departureDate} minDate={todayUtc()} disabled={!!busy} onChange={date => updateField('departureDate', date)}/>
         {sameCity && <p className="form-error" role="alert">Города отправления и назначения должны различаться.</p>}
-        <Button type="submit" disabled={!!busy || !canSearch}>{busy === 'search' ? 'Поиск…' : 'Найти билеты'}</Button>
+        <Button className={results?.flights.length ? "flight-search-again" : "flight-search-submit"} type="submit" disabled={!!busy || !canSearch}>{busy === 'search' ? 'Поиск…' : 'Найти билеты'}</Button>
       </form>
-      {results && <div className="places-fields">
+      {results && <div className="places-fields flight-search-results">
         {results.flights.length > 0 && <p className="small muted">Предложения из Aviasales. Цена и наличие могут измениться. Время вылета указано в UTC.</p>}
         {results.flights.map((flight, index) => {
           const labels = flightLabels(flight);
@@ -92,6 +93,6 @@ export default function FlightsDialog({ tripId, startDate, onClose, onSaved }) {
     </>}
     {busy && <p className="small muted" role="status">{busy === 'save' ? 'Сохранение рейса…' : busy === 'refresh' ? 'Загрузка плана…' : 'Загрузка результатов…'}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
-    <div className="modal-actions"><Button variant="secondary" disabled={!!busy} onClick={close}>Закрыть</Button></div>
+    <div className="modal-actions desktop-only"><Button variant="secondary" disabled={!!busy} onClick={close}>Закрыть</Button></div>
   </Modal>;
 }

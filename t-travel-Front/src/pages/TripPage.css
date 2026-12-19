@@ -23,18 +23,18 @@
 .expense-row { position: relative; display: flex; gap: 12px; align-items: center; min-height: 90px; }
 .expense-icon { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
 .expense-icon .icon { width: 40px; height: 40px; }
-.expense-card { position: relative; background: white; min-height: 90px; border-radius: 12px; display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; padding: 16px 20px; flex: 1; min-width: 0; }
+.expense-card { position: relative; background: var(--card-bg); min-height: 90px; border-radius: 12px; display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; padding: 16px 20px; flex: 1; min-width: 0; }
 .expense-main { min-width: 0; display: grid; gap: 8px; }
 .expense-main h3 { overflow-wrap: anywhere; }
 .expense-card strong, .debt-row strong, .history-card strong { white-space: nowrap; font-size: 20px; line-height: 1.3; }
 .expense-cost { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
 .expense-person { display: flex; align-items: center; gap: 8px; font-size: 16px; color: var(--muted); }
 .expense-person span:last-child { margin-left: 4px; }
-.receipt-button { display: inline-flex; align-items: center; gap: 4px; background: transparent; padding: 0; border: 0; justify-self: end; cursor: pointer; white-space: nowrap; }
+.receipt-button { display: inline-flex; align-items: center; gap: 4px; background: var(--transparent); padding: 0; border: 0; justify-self: end; cursor: pointer; white-space: nowrap; }
 .receipt-preview { max-width: 100%; max-height: 60vh; display: block; margin: 16px auto; }
 .debt-total { text-align: right; }
 .debts-list { isolation: isolate; display: grid; gap: 16px; margin-top: 24px; }
-.debt-row { position: relative; display: grid; grid-template-columns: 310px minmax(0,1fr) 140px 190px; gap: 24px; align-items: center; min-height: 64px; border-radius: 12px; background: white; padding: 12px 20px 12px 12px; }
+.debt-row { position: relative; display: grid; grid-template-columns: 310px minmax(0,1fr) 140px 190px; gap: 24px; align-items: center; min-height: 64px; border-radius: 12px; background: var(--card-bg); padding: 12px 20px 12px 12px; }
 .debt-person { display: flex; gap: 12px; align-items: center; }
 .debt-person h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .debt-description { color: var(--muted); font-size: 16px; }
@@ -45,12 +45,12 @@
 .timeline > div { position: relative; }
 .timeline-date { font-size: 16px; margin: 0 0 8px; font-weight: 600; }
 .timeline-row { display: grid; grid-template-columns: var(--timeline-time-width) 64px minmax(0,1fr); column-gap: 12px; align-items: center; margin-left: 24px; position: relative; }
-.timeline-time { position: relative; font-size: 16px; font-weight: 600; text-align: center; background: var(--page-bg, #fff); }
+.timeline-time { position: relative; font-size: 16px; font-weight: 600; text-align: center; background: var(--page-bg); }
 .timeline-time.unscheduled { color: var(--muted); }
 .timeline-row.connects-before::before, .timeline-row.connects-after::after { content: ''; position: absolute; width: 2px; background: var(--border); left: calc(var(--timeline-time-width) / 2 - 1px); z-index: -1; }
 .timeline-row.connects-before::before { top: 0; bottom: 50%; }
 .timeline-row.connects-after::after { top: 50%; bottom: -16px; }
-.timeline-card { position: relative; min-height: 88px; background: white; border-radius: 12px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.timeline-card { position: relative; min-height: 88px; background: var(--card-bg); border-radius: 12px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .timeline-card h3 { margin-bottom: 8px; }
 .timeline-description { color: var(--muted); font-size: 16px; }
 .history-list { isolation: isolate; display: grid; gap: 16px; margin-top: 24px; }
@@ -58,8 +58,8 @@
 .history-row:not(:first-child)::before, .history-row:not(:last-child)::after { content: ''; position: absolute; width: 2px; left: 19px; background: var(--border); z-index: -1; }
 .history-row:not(:first-child)::before { top: 0; bottom: 50%; }
 .history-row:not(:last-child)::after { top: 50%; bottom: -16px; }
-.history-icon { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; color: var(--blue); background: #d9e8ff; font-size: 24px; }
-.history-card { position: relative; background: white; min-width: 0; display: flex; align-items: center; gap: 24px; padding: 16px 20px; min-height: 58px; border-radius: 12px; flex: 1; }
+.history-icon { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; color: var(--blue); background: var(--sea-tint); font-size: 24px; }
+.history-card { position: relative; background: var(--card-bg); min-width: 0; display: flex; align-items: center; gap: 24px; padding: 16px 20px; min-height: 58px; border-radius: 12px; flex: 1; }
 .history-card h3 { overflow-wrap: anywhere; min-width: 0; }
 .history-date { font-size: 16px; color: var(--muted); flex-shrink: 0; }
 .history-card strong { margin-left: auto; }

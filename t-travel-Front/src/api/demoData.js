@@ -1,16 +1,18 @@
 export const covers = [
-  { id: 'sea', category: 'sea', name: 'Море', color: '#b0d1ff' },
-  { id: 'city', category: 'city', name: 'Город', color: '#fff3b0' },
-  { id: 'cabin', category: 'nature', name: 'Природа', color: '#c6f7a9' },
-  { id: 'fields', category: 'nature', name: 'Природа', color: '#c6f7a9' },
-  { id: 'coast', category: 'sea', name: 'Море', color: '#b0d1ff' },
-  { id: 'mountains', category: 'mountain', name: 'Горы', color: '#ffc799' },
+  { id: 'sea', category: 'sea', name: 'Море', color: 'var(--cover-sea)' },
+  { id: 'city', category: 'city', name: 'Город', color: 'var(--cover-city)' },
+  { id: 'city-alt', category: 'city', name: 'Город', color: 'var(--cover-city)' },
+  { id: 'cabin', category: 'nature', name: 'Природа', color: 'var(--cover-nature)' },
+  { id: 'fields', category: 'nature', name: 'Природа', color: 'var(--cover-nature)' },
+  { id: 'coast', category: 'sea', name: 'Море', color: 'var(--cover-sea)' },
+  { id: 'mountains', category: 'mountain', name: 'Горы', color: 'var(--cover-mountain)' },
+  { id: 'mountains-alt', category: 'mountain', name: 'Горы', color: 'var(--cover-mountain)' },
 ];
 
 export const categories = [
-  { id: 'food', name: 'Еда', color: '#ffead9' },
-  { id: 'leisure', name: 'Развлечения', color: '#fff9d9' },
-  { id: 'transport', name: 'Транспорт', color: '#d9e8ff' },
-  { id: 'house', name: 'Жильё', color: '#e7ffd9' },
-  { id: 'other', name: 'Другое', color: '#dadfe5' },
+  { id: 'food', name: 'Еда', color: 'var(--mountain-tint)' },
+  { id: 'leisure', name: 'Досуг', color: 'var(--city-tint)' },
+  { id: 'transport', name: 'Транспорт', color: 'var(--sea-tint)' },
+  { id: 'house', name: 'Жильё', color: 'var(--nature-tint)' },
+  { id: 'other', name: 'Другое', color: 'var(--border)' },
 ];
